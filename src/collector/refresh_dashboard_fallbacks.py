@@ -17,6 +17,11 @@ and commits the result automatically -- this script is what makes that
 possible without duplicating fallback-generation logic in the workflow YAML
 itself.
 
+It also writes data/gw_ledger/{season}.csv, the COMMITTED per-gameweek
+player ledger (see refresh_gw_ledger's docstring): data/raw/ is gitignored
+and the collector's artifact expires after 90 days, so without this a fresh
+clone has no gameweek-level player data for the current season at all.
+
 This script intentionally does NOT commit personal data beyond what's
 already treated as public by this project (see each fallback's docstring in
 app/app.py): the manager's real name, historical points/rank, current
@@ -25,6 +30,7 @@ project's own GitHub Pages manager-history page, linked throughout the
 dashboard.
 """
 
+import csv
 import glob
 import json
 import os
@@ -192,9 +198,84 @@ def refresh_leagues(entry_id: str) -> bool:
     return True
 
 
+def refresh_gw_ledger() -> bool:
+    """Copy every collected season's per-gameweek player data out of the
+    gitignored collector tree into the COMMITTED ledger
+    (data/raw/{season}/gw_history.csv -> data/gw_ledger/{season}.csv).
+
+    Why a copy instead of un-gitignoring gw_history.csv: data/raw/ is
+    excluded wholesale (it also holds the manager's personal entry/
+    history), and git cannot re-include a file beneath an excluded
+    directory without re-including the directory itself -- which would put
+    personal data back in git. So the league-wide half is copied out, the
+    same pattern data/dashboard_fixtures.csv already uses for fixtures.
+
+    Why this exists at all: gw_history.csv used to live ONLY in gitignored
+    data/raw/ and in the collector workflow's artifact, which expires after
+    90 days. A fresh clone therefore had NO gameweek-level player data for
+    the current season -- so xG/price/form trends and any retrain against
+    season data silently had nothing to read. This file is the durable
+    per-GW ledger that makes those possible.
+
+    COMPACT: the source's 44 columns minus seven that are redundant or
+    niche -- `element` (identical to the collector's player_id),
+    `modified` (FPL's row-version timestamp, pure metadata),
+    `team_h_score`/`team_a_score` (already in fixtures.csv), and
+    `own_goals`/`penalties_saved`/`penalties_missed` (rare events). The
+    full source stays rebuildable from the API on the next collector run,
+    so nothing dropped here is ever lost.
+
+    Writes one file per season found (a local run with several seasons
+    copies all of them; CI, which holds only the current season, copies
+    that one and leaves the others untouched -- never deletes). Returns
+    whether anything was written.
+    """
+    season_dirs = sorted(d for d in glob.glob(os.path.join(RAW_DIR, "*"))
+                         if os.path.isdir(d))
+    if not season_dirs:
+        print("No season directory found -- skipping gw_ledger")
+        return False
+
+    dropped = {"element", "modified", "team_h_score", "team_a_score",
+               "own_goals", "penalties_saved", "penalties_missed"}
+    out_dir = os.path.join(DATA_DIR, "gw_ledger")
+    os.makedirs(out_dir, exist_ok=True)
+    wrote = False
+
+    for season_dir in season_dirs:
+        season = os.path.basename(season_dir)
+        src = os.path.join(season_dir, "gw_history.csv")
+        if not os.path.exists(src):
+            continue
+        with open(src, newline="", encoding="utf-8") as f:
+            reader = csv.DictReader(f)
+            fieldnames = [c for c in (reader.fieldnames or [])
+                          if c not in dropped]
+            rows = list(reader)
+        if not rows:
+            # The collector writes this file only once a gameweek has
+            # finished -- an empty one means nothing to ledger yet.
+            continue
+        out_path = os.path.join(out_dir, f"{season}.csv")
+        with open(out_path, "w", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, fieldnames=fieldnames,
+                                    extrasaction="ignore")
+            writer.writeheader()
+            writer.writerows(rows)
+        print(f"Refreshed {out_path} ({len(rows)} player-gameweek rows)")
+        wrote = True
+
+    if not wrote:
+        print("No gw_history.csv with finished gameweeks -- skipping gw_ledger")
+    return wrote
+
+
 def main():
     any_refreshed = refresh_bootstrap()
     any_refreshed = refresh_fixtures() or any_refreshed
+    # Durable per-GW player ledger -- runs before the entry-specific
+    # fallbacks so league-wide data lands even when FPL_ENTRY_ID is unset.
+    any_refreshed = refresh_gw_ledger() or any_refreshed
     if ENTRY_ID:
         any_refreshed = refresh_entry_info_and_history(ENTRY_ID) or any_refreshed
         any_refreshed = refresh_current_squad(ENTRY_ID) or any_refreshed

@@ -119,5 +119,10 @@ jobs:
                    data/dashboard_leagues.json; do
             [ -f "$f" ] && git add "$f"
           done
+          # Durable per-GW player ledger (refresh_gw_ledger writes one CSV
+          # per collected season). Added separately from the loop above
+          # because it is a directory that may not exist yet on the very
+          # first run.
+          [ -d data/gw_ledger ] && git add data/gw_ledger
           git diff --staged --quiet || git commit -m "Refresh dashboard fallback data [automated]"
           git push
