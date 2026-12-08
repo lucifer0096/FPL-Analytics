@@ -23,7 +23,7 @@ from shared import (
     load_current_squad_picks, build_live_squad_df, load_joined_leagues, live_price_changes, likely_price_movers,
     tonight_price_projections,
     differential_finder, league_wide_status_flags, premier_league_table_with_movement,
-    season_leaderboards, team_insights, team_upcoming_fixtures, average_fixture_difficulty, suggest_captain, is_gameweek_live,
+    season_leaderboards, team_insights, team_upcoming_fixtures, average_fixture_difficulty, suggest_captain, is_gameweek_live, due_a_goal,
     ep_next_player_pool, _current_season_label,
     _load_bootstrap, gameweek_fixtures, rotation_risk_flags,
     render_pitch, inject_shared_css, render_sidebar, render_data_status,
@@ -1262,6 +1262,30 @@ def _render_season_insights_tab():
         st.caption("Nothing recorded yet.")
     else:
         st.dataframe(_styled_board(form_board, "Form"), width="stretch", hide_index=True)
+
+    st.divider()
+    st.subheader("🎯 Due a goal (expected vs actual returns)")
+    xg_df, xg_note = due_a_goal()
+    if xg_df.empty:
+        st.caption(xg_note)
+    else:
+        st.caption(
+            "Expected goals+assists (FPL's own expected-goals model, read verbatim) against "
+            "actual goals+assists. The gap column is ACTUAL minus EXPECTED, so the most negative "
+            "rows have returned the fewest goals for the chances they've had — a classic fantasy "
+            "signal worth a look, but NOT a prediction: finishing skill differs by player and "
+            "underperformance can persist for a whole season, so this never says who will score "
+            "next. "
+            + xg_note
+        )
+        st.dataframe(
+            xg_df.rename(columns={
+                "name": "Player", "position": "Pos", "team": "Team",
+                "minutes": "Min", "expected": "xG+xA", "actual": "G+A",
+                "delta": "Δ (G+A − xG+xA)",
+            }),
+            width="stretch", hide_index=True,
+        )
 
     st.divider()
     st.subheader("🏟️ Team-level insights")

@@ -71,6 +71,107 @@ def test_shared_provides_every_name_the_app_imports():
     )
 
 
+def test_due_a_goal_ranks_underperformers_and_keeps_its_floor(monkeypatch):
+    """The xG 'due a goal' board ranks by ACTUAL minus EXPECTED goals+
+    assists (most negative first), applies its stated minutes floor, and
+    skips players who created no chances -- every number is arithmetic on
+    FPL's own fields, never an invented stat."""
+    payload = {
+        "teams": [{"id": 1, "name": "Arsenal"}],
+        "elements": [
+            # Underperformer: 2 actual from 5.0 expected -> -3.0, first.
+            {"id": 1, "first_name": "A", "second_name": "Under",
+             "element_type": 3, "team": 1, "minutes": 900,
+             "expected_goals": 4.0, "expected_assists": 1.0,
+             "goals_scored": 1, "assists": 1},
+            # Overperformer: 6 actual from 2.0 expected -> +4.0, second.
+            {"id": 2, "first_name": "B", "second_name": "Over",
+             "element_type": 4, "team": 1, "minutes": 900,
+             "expected_goals": 1.5, "expected_assists": 0.5,
+             "goals_scored": 5, "assists": 1},
+            # Below the minutes floor -> excluded entirely.
+            {"id": 3, "first_name": "C", "second_name": "Bench",
+             "element_type": 2, "team": 1, "minutes": 100,
+             "expected_goals": 1.0, "expected_assists": 0.0,
+             "goals_scored": 0, "assists": 0},
+            # No expected involvement -> created no chances, so not "due".
+            {"id": 4, "first_name": "D", "second_name": "NoChance",
+             "element_type": 3, "team": 1, "minutes": 900,
+             "expected_goals": 0.0, "expected_assists": 0.0,
+             "goals_scored": 0, "assists": 0},
+        ],
+    }
+    monkeypatch.setattr(shared, "_load_bootstrap", lambda: payload)
+    # st.cache_data persists across tests in one process: without clearing,
+    # a default-args call made under another test's fake bootstrap would be
+    # served here instead of this payload.
+    shared.due_a_goal.clear()
+
+    df, note = shared.due_a_goal(min_minutes=450, top_n=10)
+
+    assert list(df["name"]) == ["A Under", "B Over"]
+    assert df.loc[0, "delta"] == -3.0   # 2 actual - 5.0 expected
+    assert df.loc[1, "delta"] == 4.0    # 6 actual - 2.0 expected
+    assert df.loc[0, "expected"] == 5.0 and df.loc[0, "actual"] == 2
+    # The note states the floor it applied instead of implying full cover.
+    assert "450" in note and "2 players" in note
+
+
+def test_due_a_goal_degrades_honestly_without_xg_fields(monkeypatch):
+    """A bootstrap snapshot with no expected-goals fields must yield an
+    empty board and a caption saying exactly why -- comparing against an
+    absent column would be an invented number, which is the one thing this
+    table must never do."""
+    monkeypatch.setattr(
+        shared, "_load_bootstrap",
+        lambda: {"teams": [], "elements": [{"id": 1, "minutes": 900}]})
+
+    shared.due_a_goal.clear()
+    df, note = shared.due_a_goal()
+    # Leave no fake result behind: this ran with DEFAULT args, so the empty
+    # board would otherwise be served to the next default-args caller.
+    shared.due_a_goal.clear()
+
+    assert df.empty
+    assert "no expected-goals fields" in note
+
+
+def test_season_insights_renders_due_a_goal_section():
+    """The xG table must reach the Season Insights tab with its honesty
+    contract intact -- and that contract differs by data state, so the test
+    asserts the invariant both states share rather than one state's text:
+
+    - rows present  -> the derivation (in FPL's own field names), the
+      stated floor, and the 'not a prediction' clause are all on screen;
+    - no player yet -> the shortfall caption naming the floor instead.
+
+    Which state you get depends on which bootstrap `_load_bootstrap()`
+    serves (a local data/raw/ snapshot when one exists -- this file's
+    docstring describes CI, where data/raw/ is absent and the committed
+    fallback is used), so pinning only the row-bearing text would make
+    this test environment-dependent."""
+    shared.due_a_goal.clear()
+    at = _run(HOME_PAGE)
+    assert not at.exception, "\n".join(e.message for e in at.exception)
+    headers = [h.value for h in at.subheader]
+    assert any("Due a goal" in h for h in headers), (
+        "the xG section never reached the Season Insights tab")
+
+    captions = " ".join(c.value for c in at.caption)
+    drew_rows = "ACTUAL minus EXPECTED" in captions
+    stated_shortfall = "No player has reached" in captions
+    assert drew_rows or stated_shortfall, (
+        "neither the xG table's caption nor its shortfall caption rendered")
+
+    if drew_rows:
+        # The derivation is stated in FPL's own field names, not hand-waved.
+        assert "expected goals+assists" in captions.lower()
+        # The clause that keeps this a signal rather than a prediction.
+        assert "NOT a prediction" in captions
+    # The applied floor is stated whichever branch ran.
+    assert "minutes" in captions, "the applied floor is never stated"
+
+
 def _run(page: Path) -> AppTest:
     """Renders a page with every live FPL call forced to fail, so only the
     committed fallback files can satisfy it (the deploy/CI situation)."""

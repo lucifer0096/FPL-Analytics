@@ -2002,6 +2002,78 @@ def season_leaderboards(top_n: int = 10) -> dict:
 
 
 @st.cache_data(ttl=60)
+def due_a_goal(min_minutes: int = 450, top_n: int = 15) -> tuple:
+    """(DataFrame, note) -- "due a goal": players whose REAL goals+assists
+    trail their EXPECTED goals+assists, most under-returning first.
+
+    Every input is an FPL field read verbatim from bootstrap-static:
+    `expected_goals`/`expected_assists` are FPL's own expected-goals model
+    (not this project's recompute) and `goals_scored`/`assists` are the
+    actual returns. The only thing computed here is the subtraction and
+    the sort, so the caption can state the whole derivation in one line.
+
+    Honest by construction, and the caller's caption repeats each point:
+
+    - The delta is ACTUAL minus EXPECTED: negative = he has returned fewer
+      goals+assists than the chances he has had are worth ("due"), positive
+      = finishing above them. It is NOT a prediction that he scores next --
+      finishing skill differs by player, and underperformance can persist
+      for an entire season, so this is a signal to look at, never a
+      transfer instruction.
+    - `min_minutes` gates the board (450 = five full 90s) because xG is
+      noisy over tiny samples and an ungated list would be topped by a
+      two-game player; the note states the floor rather than letting the
+      table imply it covers the whole league. Players with zero expected
+      involvement are excluded too -- having created no chances means he
+      is not "due" anything.
+    - Returns (empty DataFrame, honest note) when bootstrap carries no
+      expected-goals fields at all, so the tab degrades to a caption
+      instead of raising."""
+    raw = _load_bootstrap()
+    if not raw or not raw.get("elements"):
+        return pd.DataFrame(), "No bootstrap data available."
+    probe = raw["elements"][0]
+    if "expected_goals" not in probe or "expected_assists" not in probe:
+        return pd.DataFrame(), (
+            "This bootstrap snapshot carries no expected-goals fields, so "
+            "an xG comparison would be invented rather than measured.")
+
+    team_by_id = {t["id"]: t["name"] for t in raw.get("teams") or []}
+    rows = []
+    for p in raw["elements"]:
+        minutes = p.get("minutes") or 0
+        if minutes < min_minutes:
+            continue
+        xgi = float(p.get("expected_goals") or 0) + float(
+            p.get("expected_assists") or 0)
+        if xgi <= 0:
+            continue  # no chances created: not "due" anything
+        actual = (p.get("goals_scored") or 0) + (p.get("assists") or 0)
+        rows.append({
+            "name": f"{p['first_name']} {p['second_name']}",
+            "position": _POSITION_MAP_APP[p["element_type"]],
+            "team": team_by_id.get(p["team"]),
+            "minutes": minutes,
+            "expected": round(xgi, 2),
+            "actual": actual,
+            "delta": round(actual - xgi, 2),
+        })
+
+    if not rows:
+        return pd.DataFrame(), (
+            f"No player has reached {min_minutes} minutes with a "
+            "chance created yet this season.")
+
+    df = pd.DataFrame(rows).sort_values(
+        ["delta", "minutes"], ascending=[True, False]).head(
+        top_n).reset_index(drop=True)
+    note = (f"{len(rows)} players have ≥{min_minutes} minutes and at least "
+            f"one expected involvement; showing the {len(df)} most "
+            "under-returning.")
+    return df, note
+
+
+@st.cache_data(ttl=60)
 def player_season_stats(player_id: int) -> dict:
     """Every real, current 2026-27 SEASON-cumulative stat for one player,
     read verbatim from bootstrap-static (no per-gameweek recomputation --
