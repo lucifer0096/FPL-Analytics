@@ -2663,6 +2663,19 @@ def inject_shared_css() -> None:
 <style>
     @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Sora:wght@600;700;800&display=swap');
 
+    /* ---- FPL brand tokens, defined once --------------------------------
+       Purple and green are FPL's own brand pair (their site uses both),
+       with their cyan and pink as secondary marks. Every rule below reads
+       these instead of inventing another violet, so the palette stays one
+       identity rather than several near-misses. */
+    :root {
+        --fpl-purple: #37003C;
+        --fpl-violet: #5a3cb4;
+        --fpl-green: #2a9650;
+        --fpl-cyan: #04BFC7;
+        --fpl-pink: #E90052;
+    }
+
     html, body, [class*="css"] { font-family: "Manrope", "Segoe UI", Roboto, sans-serif; }
     h1, h2, h3, h4 { font-family: "Sora", "Segoe UI", Roboto, sans-serif; letter-spacing: -0.01em; }
 
@@ -2696,10 +2709,10 @@ def inject_shared_css() -> None:
         transition: background 0.15s ease, border-color 0.15s ease;
     }
     .stTabs [data-baseweb="tab"]:hover {
-        background: rgba(90,60,180,0.12);
+        background: rgba(55,0,60,0.10);
     }
     .stTabs [aria-selected="true"] {
-        background: linear-gradient(120deg, #2a9650, #5a3cb4) !important;
+        background: linear-gradient(120deg, var(--fpl-green), var(--fpl-purple)) !important;
         border-color: transparent !important;
     }
     .stTabs [aria-selected="true"] p {
@@ -2710,7 +2723,9 @@ def inject_shared_css() -> None:
 
     /* ---- Hero banner ---- */
     .app-hero {
-        background: linear-gradient(120deg, #1f7a3f 0%, #2a9650 45%, #5a3cb4 130%);
+        /* Pitch green -> FPL purple: the app's two halves of identity in
+           one banner. */
+        background: linear-gradient(120deg, #1f7a3f 0%, #2a9650 45%, var(--fpl-purple) 125%);
         border-radius: 18px;
         padding: 28px 32px;
         margin-bottom: 20px;
@@ -2725,6 +2740,36 @@ def inject_shared_css() -> None:
         width: 260px; height: 260px;
         background: radial-gradient(circle, rgba(255,255,255,0.16), transparent 70%);
         pointer-events: none;
+    }
+    /* Pitch markings, pure CSS: mowing stripes across the banner and a
+       centre circle + spot at its right, with the halfway line drawn in two
+       segments so it stops at the circle exactly like a real pitch. */
+    .app-hero::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background-image:
+            radial-gradient(circle, rgba(255,255,255,0.25) 2px, transparent 3px),
+            radial-gradient(circle, transparent 56px, rgba(255,255,255,0.13) 57px,
+                rgba(255,255,255,0.13) 59px, transparent 60px),
+            linear-gradient(rgba(255,255,255,0.13), rgba(255,255,255,0.13)),
+            linear-gradient(rgba(255,255,255,0.13), rgba(255,255,255,0.13)),
+            repeating-linear-gradient(90deg,
+                rgba(255,255,255,0.035) 0 90px, transparent 90px 180px);
+        background-repeat: no-repeat;
+        background-position:
+            calc(100% - 120px) 50%,
+            calc(100% - 120px) 50%,
+            calc(100% - 121px) 0,
+            calc(100% - 121px) 100%,
+            0 0;
+        background-size:
+            10px 10px,
+            124px 124px,
+            2px calc(50% - 60px),
+            2px calc(50% - 60px),
+            100% 100%;
     }
     .app-hero h1 {
         color: white;
@@ -2775,7 +2820,7 @@ def inject_shared_css() -> None:
         border-radius: 999px;
         font-weight: 700;
         border: none;
-        background: linear-gradient(120deg, #2a9650, #5a3cb4);
+        background: linear-gradient(120deg, var(--fpl-green), var(--fpl-purple));
         color: white;
         padding: 0.5em 1.4em;
         transition: transform 0.12s ease, box-shadow 0.12s ease;
@@ -2939,8 +2984,11 @@ def inject_shared_css() -> None:
         letter-spacing: 0.05em;
         color: white;
     }
-    .fpl-pill-gw { background: linear-gradient(120deg, #2a9650, #5a3cb4); }
-    .fpl-pill-live { background: rgba(200,50,50,0.92); }
+    .fpl-pill-gw { background: linear-gradient(120deg, var(--fpl-green), var(--fpl-purple)); }
+    /* FPL's own pink for the live state: their brand uses it for urgency,
+       and it stays distinct from the red 'hit' chip below (which is a
+       cost, not a brand mark). */
+    .fpl-pill-live { background: rgba(233,0,82,0.92); }
     .fpl-deadline-count { font-family: "Sora", sans-serif; font-weight: 700; }
     .fpl-deadline-hint { opacity: 0.7; font-weight: 500; font-size: 0.85rem; }
     @keyframes fpl-live-pulse {

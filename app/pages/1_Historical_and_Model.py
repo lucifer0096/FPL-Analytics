@@ -49,7 +49,7 @@ tab_overview, tab_insights, tab_tots, tab_model, tab_past = st.tabs(
 # OVERVIEW
 # =============================================================================
 with tab_overview:
-    st.header("Project overview")
+    st.header("📋 Project overview")
 
     col1, col2, col3, col4 = st.columns(4)
     df = load_features()
@@ -60,7 +60,7 @@ with tab_overview:
     col3.metric("Model validation MAE", mae_display)
     col4.metric("Squad rules encoded", "8")
 
-    st.subheader("Pipeline")
+    st.subheader("🔧 Pipeline")
     pipeline_steps = [
         "FPL API collector", "Historical dataset", "Feature engineering",
         "LightGBM model", "Squad / transfer optimizer", "Chip advisor",
@@ -85,7 +85,7 @@ with tab_overview:
         "project README for the full rules table and how each was confirmed."
     )
 
-    st.subheader("Why this page uses historical data, not live predictions")
+    st.subheader("🧭 Why this page uses historical data, not live predictions")
     st.info(
         "This page demonstrates each tool against real historical seasons — a genuine "
         "proof of how the optimizer, model, and chip advisor behave, verified against "
@@ -97,7 +97,7 @@ with tab_overview:
 # SEASON INSIGHTS
 # =============================================================================
 with tab_insights:
-    st.header("Season insights")
+    st.header("🔍 Season insights")
     st.caption(
         "Real, verifiable facts about a completed (or completing) season — not a squad-"
         "building tool. Every number here is an actual historical total, not a prediction."
@@ -107,14 +107,14 @@ with tab_insights:
     insight_season = st.selectbox("Season", SEASON_ORDER, index=SEASON_ORDER.index("2025-26"), key="insights_season")
     insights = season_insights(df, insight_season)
 
-    st.subheader("Top scorers")
+    st.subheader("⚽ Top scorers")
     st.dataframe(
         insights["top_scorers"][["name", "position", "team", "total_points", "cost"]]
         .rename(columns={"name": "Player", "position": "Pos", "team": "Team", "total_points": "Points", "cost": "Cost (£m)"}),
         width="stretch", hide_index=True,
     )
 
-    st.subheader("Best value (points per £m spent)")
+    st.subheader("💎 Best value (points per £m spent)")
     st.caption("Players with at least 450 minutes played — too small a sample otherwise (one big haul off the bench would dominate this ranking).")
     st.dataframe(
         insights["best_value"][["name", "position", "team", "total_points", "cost", "pts_per_million"]]
@@ -123,7 +123,7 @@ with tab_insights:
         width="stretch", hide_index=True,
     )
 
-    st.subheader("Top scorer by position")
+    st.subheader("🎯 Top scorer by position")
     pcol1, pcol2, pcol3, pcol4 = st.columns(4)
     for col, pos in zip([pcol1, pcol2, pcol3, pcol4], ["GK", "DEF", "MID", "FWD"]):
         leaders = insights["position_leaders"][pos]
@@ -132,7 +132,7 @@ with tab_insights:
             for _, row in leaders.iterrows():
                 st.caption(f"{row['name']} — {row['total_points']} pts")
 
-    st.subheader("Biggest price risers")
+    st.subheader("📈 Biggest price risers")
     st.caption(
         f"Real price movement WITHIN {insight_season} only — each player's own first and last "
         f"gameweek price that season (not their current 2026-27 price), never compared across "
@@ -153,7 +153,7 @@ with tab_insights:
 # TEAM OF THE SEASON
 # =============================================================================
 with tab_tots:
-    st.header("Team of the Season")
+    st.header("🏆 Team of the Season")
     st.caption(
         "A LOOK BACK at an already-completed season (or a narrower gameweek window — "
         "Team of the Week — via a slider), not a prediction: the optimal squad ranked by "
@@ -221,7 +221,7 @@ with tab_tots:
 # MODEL PERFORMANCE
 # =============================================================================
 with tab_model:
-    st.header("Model performance")
+    st.header("📈 Model performance")
 
     metrics = load_model_metrics()
 
@@ -287,7 +287,7 @@ with tab_model:
 # PAST SEASONS
 # =============================================================================
 with tab_past:
-    st.header("Past seasons")
+    st.header("🗂️ Past seasons")
     st.caption(f"Season-by-season points and overall rank (entry {MANAGER_ENTRY_ID}).")
 
     manager_data = load_manager_history(MANAGER_ENTRY_ID)
@@ -310,10 +310,10 @@ with tab_past:
 
         col1, col2 = st.columns(2)
         with col1:
-            st.subheader("Points by season")
+            st.subheader("📊 Points by season")
             st.bar_chart(manager_data.set_index("season")["points"])
         with col2:
-            st.subheader("Overall rank by season (lower is better)")
+            st.subheader("🏅 Overall rank by season (lower is better)")
             st.line_chart(manager_data.set_index("season")["rank"])
 
         st.dataframe(

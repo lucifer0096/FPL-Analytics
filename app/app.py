@@ -173,7 +173,7 @@ tab_squad, tab_transfers, tab_chips, tab_leagues, tab_prices, tab_table, tab_ins
 # nothing here actually changes minute to minute outside a live gameweek.
 @st.fragment(run_every=60 if is_gameweek_live() else None)
 def _render_my_squad_tab():
-    st.header("My current squad")
+    st.header("👥 My current squad")
     if is_gameweek_live():
         st.caption("🔴 Live gameweek in progress — this section auto-refreshes every 60 seconds.")
 
@@ -281,7 +281,7 @@ def _render_my_squad_tab():
         st.session_state["live_squad_gw"] = latest_gw
 
     st.divider()
-    st.subheader("2026-27 progress")
+    st.subheader("📈 2026-27 progress")
     current_progress = load_current_season_progress(MANAGER_ENTRY_ID)
     if current_progress.empty:
         st.info(
@@ -362,7 +362,7 @@ with tab_squad:
 # =============================================================================
 @st.fragment(run_every=60 if is_gameweek_live() else None)
 def _render_transfers_tab():
-    st.header("Transfer optimizer")
+    st.header("🔁 Transfer optimizer")
     st.caption(
         "Suggests the transfer(s) — if any — worth actually making from your real squad, "
         "checked against the live current player pool."
@@ -781,7 +781,7 @@ with tab_transfers:
 # =============================================================================
 @st.fragment(run_every=60 if is_gameweek_live() else None)
 def _render_chip_advisor_tab():
-    st.header("Chip-timing advisor")
+    st.header("🃏 Chip-timing advisor")
     st.caption(
         "A genuine multi-gameweek chip-timing projection (ranking several upcoming gameweeks "
         "against each other) needs real per-gameweek predictions for MULTIPLE future "
@@ -899,7 +899,7 @@ with tab_chips:
 # =============================================================================
 @st.fragment(run_every=60 if is_gameweek_live() else None)
 def _render_league_tracker_tab():
-    st.header("League tracker")
+    st.header("🏅 League tracker")
     st.caption(
         "Real standings for every PRIVATE classic (points-based) mini-league this manager "
         "has joined by code — excludes FPL's own auto-generated global/region/club leagues, "
@@ -1001,7 +1001,7 @@ with tab_leagues:
 # =============================================================================
 @st.fragment(run_every=60 if is_gameweek_live() else None)
 def _render_price_changes_tab():
-    st.header("Price changes")
+    st.header("💰 Price changes")
     st.caption(
         "Real 2026-27 price movement so far this season — straight from FPL's own "
         "cost_change_start field (verified directly against the live API), the same real "
@@ -1135,7 +1135,7 @@ with tab_prices:
 # =============================================================================
 @st.fragment(run_every=60 if is_gameweek_live() else None)
 def _render_pl_table_tab():
-    st.header("Premier League table")
+    st.header("📊 Premier League table")
     st.caption(
         "The real, current 2026-27 table — computed directly from fixtures.csv's own recorded "
         "match scores, not FPL's strength ratings or any derived metric. A match's real score is "
@@ -1175,7 +1175,7 @@ with tab_table:
 # =============================================================================
 @st.fragment(run_every=60 if is_gameweek_live() else None)
 def _render_season_insights_tab():
-    st.header("2026-27 season insights")
+    st.header("🔥 2026-27 season insights")
     st.caption(
         "Real, current-season leaderboards — every number below is a single FPL field read "
         "directly (goals_scored, assists, yellow_cards, red_cards, defensive_contribution, "
@@ -1366,7 +1366,7 @@ with tab_insights:
 # =============================================================================
 @st.fragment(run_every=60 if is_gameweek_live() else None)
 def _render_fixtures_tab():
-    st.header("Fixtures & Results")
+    st.header("📅 Fixtures & Results")
     st.caption(
         "Every real match for one gameweek — a real final/provisional score once played, real "
         "kickoff time and FPL's own 1-5 fixture-difficulty rating (same color scheme used "

@@ -1,0 +1,18 @@
+[theme]
+# FPL Analytics' own theme: light, FPL-brand purple with the pitch's green
+# kept as the accent pair the CSS was already built around (see
+# app/shared.py inject_shared_css). Pinned here so the app looks like FPL
+# on every deployment instead of inheriting whatever Streamlit defaults
+# the viewer happens to have.
+base = "light"
+primaryColor = "#37003C"
+backgroundColor = "#FBF8FC"
+secondaryBackgroundColor = "#F1E9F5"
+textColor = "#241A28"
+font = "sans serif"
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
