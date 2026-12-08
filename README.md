@@ -113,7 +113,7 @@ FPL's real rules (verified against the live API, not assumed), the PuLP squad bu
 
 Two-page Streamlit app — **`streamlit run app/app.py`**, or open the **[live deployment →](https://fpl-analytics-dashboard.streamlit.app/)**.
 
-- **Home (live, current season)** — 8 tabs: My Squad (your real picks + live points), Transfers (gated optimizer, real free-transfer tracking, injury flags, differentials), Chip Advisor (real chip availability), League Tracker (real private-league standings), Price Changes (risers/fallers + tonight's projections), PL Table, Season Insights, Fixtures & Results. Every number is live-first from FPL's API with a 60s cache, falling back to the committed files only if the API is unreachable.
+- **Home (live, current season)** — 8 tabs: My Squad (your real picks + live points), Transfers (gated optimizer, real free-transfer tracking, injury flags, differentials), Chip Advisor (real chip availability), League Tracker (real private-league standings), Price Changes (risers/fallers + tonight's projections), PL Table, Season Insights (incl. an xG "due a goal" table — expected vs actual returns), Fixtures & Results (incl. blank & double gameweek detection). Every number is live-first from FPL's API with a 60s cache, falling back to the committed files only if the API is unreachable.
 - **Historical & Model** — completed-season insights, Team of the Season, Model Performance (live from `models/metrics.json`), Past Seasons (live from the collector's saved history).
 
 Tab-by-tab detail, look-and-feel notes and the two-page design rationale: **[docs/DASHBOARD.md](docs/DASHBOARD.md#dashboard)**.
