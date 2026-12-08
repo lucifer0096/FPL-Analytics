@@ -27,5 +27,5 @@ def test_season_sort_rejects_malformed_season():
 def test_chronological_split_excludes_future_seasons():
     df = pd.DataFrame({"season": ["2023-24", "2024-25", "2025-26", "2026-27"]})
     train_df, validation_df = train.chronological_split(df)
-    assert train_df["season"].tolist() == ["2023-24"]
-    assert validation_df["season"].tolist() == ["2024-25"]
+    assert train_df["season"].tolist() == ["2023-24", "2024-25"]
+    assert validation_df["season"].tolist() == ["2025-26"]

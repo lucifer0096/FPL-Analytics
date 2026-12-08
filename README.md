@@ -27,7 +27,7 @@ The dashboard is [deployed on Streamlit Community Cloud](https://fpl-analytics-d
 
 **Stage 1 (done): data collector.** A lightweight client for the official FPL API (`bootstrap-static`, `element-summary`, `fixtures`, `entry`) that snapshots each gameweek's data to disk as the season progresses, since the live API only exposes current state, not history. Runs dynamically via GitHub Actions — see [Automated collection](docs/COLLECTOR.md#automated-collection).
 
-**Stage 2 (done): expected-points (xP) model.** 253,578 player-gameweek rows across 10 tracked seasons (2016-17 to 2025-26), with rolling form, availability, team form, fixture difficulty, and new-player-baseline features, and a trained/validated LightGBM model. See [Historical Training Data](#historical-training-data), [Feature Engineering](#feature-engineering), and [Model Training](#model-training) below.
+**Stage 2 (done): expected-points (xP) model.** 261,489 player-gameweek rows across 11 tracked seasons (2016-17 to 2026-27, the in-progress one collected live), with rolling form, availability, team form, fixture difficulty, and new-player-baseline features, and a trained/validated LightGBM model. See [Historical Training Data](#historical-training-data), [Feature Engineering](#feature-engineering), and [Model Training](#model-training) below.
 
 **Stage 3 (done): squad optimizer.** Squad builder, transfer optimizer, and chip-timing advisor, all encoding FPL's real rules (verified against the live API, not assumed) and tested against real historical data. See [Squad Optimizer](#squad-optimizer) below.
 
@@ -35,7 +35,7 @@ The dashboard is [deployed on Streamlit Community Cloud](https://fpl-analytics-d
 
 **Stage 5 (in progress): live season.** The 2026-27 season started 21 Aug 2026 — the collector now captures real gameweek data as it happens (see the `_latest_live_gw` fix in [Dashboard](#dashboard) below), and the Home page shows the manager's actual squad/points/transfers/league standings rather than a demo.
 
-Planned next: retrain the xP model once enough live 2026-27 gameweeks exist to be worth incorporating (currently trained on 2016-17 through 2025-26 only); build a real multi-gameweek Chip Advisor projection for the live squad once there's a genuine upcoming-fixtures window to project against.
+Planned next: build a real multi-gameweek Chip Advisor projection for the live squad once there's a genuine upcoming-fixtures window to project against. (The xP model now retrains on a rolling split instead: validation is the most recent completed season and the season in progress is the untouched holdout, so each completed season joins training automatically.)
 
 The live-season training boundary is now future-safe: feature engineering accepts newly collected `YYYY-YY` seasons, while validation training uses only seasons before the configured validation season. Later live seasons remain available for a deliberately separate forward-training decision rather than silently contaminating the historical validation result.
 
@@ -103,7 +103,7 @@ Rolling form, availability, team form, fixture difficulty and new-player-baselin
 
 ## Model Training
 
-LightGBM on a chronological split (2024-25 validation, 2025-26 untouched as the final holdout), single- vs two-stage architectures, leak-free baselines. Current result: **MAE 0.986 vs 1.052 for the naive baseline, against FPL's own xP at 0.904** — the remaining gap is a data problem, not a modeling one: **[docs/MODELING.md](docs/MODELING.md#model-training)**.
+LightGBM on a rolling chronological split (2025-26 validation, 2026-27 untouched as the final holdout), single- vs two-stage architectures, leak-free baselines. Current result: **MAE 0.960 vs 1.052 for the naive baseline, against FPL's own xP at 1.070** — the remaining gap is a data problem, not a modeling one: **[docs/MODELING.md](docs/MODELING.md#model-training)**.
 
 ## Squad Optimizer
 
@@ -131,7 +131,7 @@ The investigation log — 15+ real bugs found and fixed with direct evidence (st
 - The remaining gap to FPL's xP is concentrated in non-playing rows (see Model Training) — likely needs a real availability/team-news signal (injury status, press-conference reports, starting-XI news close to the deadline) rather than more historical-stats feature engineering, since that gap doesn't look like a modeling problem.
 - Try adding `value` (price) as a feature and tuning LightGBM's hyperparameters on the played-only subset, where the model is already closer to FPL's baseline.
 - Consider a secondary model or extra features using xG/xA for 2022-23 onward once the core model is validated, since that signal is only available for a third of the training window.
-- Run the model against the 2025-26 final holdout only once no further tuning decisions remain, to get an honest read on generalization.
+- Run the model against the 2026-27 final holdout only once no further tuning decisions remain, to get an honest read on generalization.
 - Historical-mode Squad Builder/Transfers/Chip Advisor now score players with the trained single-stage xP model (incorporates `fixture_difficulty`, team/opponent form, recent minutes — see Model Training), not a rolling average. Pre-season/manual-entry mode still uses last season's closing rolling-5 form, deliberately NOT run through the model, since there's no genuine 2026-27 fixture list yet to supply `fixture_difficulty` from (see `preseason_pool()`'s docstring) — feeding it a fabricated fixture input would look like a real prediction while not being one. Once the 2026-27 season starts and the collector has real per-gameweek fixtures, wire the model into pre-season/manual mode too.
 - Cross-league prior-season stats for the pre-season mode's ~270 zero-prediction players (new signings, promoted-team players). Researched, not just assumed unavailable: FPL's API has no prior-club/league field at all; StatsBomb's free open data has no Championship coverage and nothing recent for other leagues; FBref actively blocks automated access via a Cloudflare bot-challenge (including `robots.txt`), so it's not a source to scrape against. Would need a registered API key (e.g. football-data.org) with unverified free-tier depth for player-level stats, not just match results — needs a human to create that account before this is buildable.
 - **Done:** cross-checking the dashboard's squads against FPL's own published "Dream Team". `load_live.py` preserves `in_dreamteam` (and `defensive_contribution`, `starts`, real `expected_goals`/`expected_assists`) for every 2026-27+ gameweek this project's collector captures, and `build_live_squad_df()` now attaches `in_dreamteam` to My Squad's own real pitch cards — a real ✓ badge (see Dashboard above). Remaining: consider retraining the xP model with `defensive_contribution`/FPL's own xG/xA as added features once enough live gameweeks exist to make that worthwhile (a handful of gameweeks isn't enough signal to retrain on yet).

@@ -277,9 +277,18 @@ def add_fixture_difficulty_features(df: pd.DataFrame) -> pd.DataFrame:
             # averaging ~2.9), so leaving it unscaled would mean the same numeric
             # value represents a very different fixture difficulty depending on
             # which era of data a training row came from.
-            sub["fixture_difficulty"] = pd.qcut(
-                sub["opponent_form_goals_for"], q=5, labels=[1, 2, 3, 4, 5], duplicates="drop"
-            ).astype("Float64")
+            #
+            # duplicates="drop" can collapse the 5 quantile edges to fewer on
+            # heavily-tied values, so the labels are derived from the bins
+            # actually produced (1..n, low->high) instead of fixed at five:
+            # pandas 3 raises when label count != bin count, and the scale is
+            # ordinal anyway, so a 4-bin year is the same 1-5 intent.
+            _binned = pd.qcut(sub["opponent_form_goals_for"], q=5,
+                              duplicates="drop")
+            _codes = _binned.cat.codes
+            sub["fixture_difficulty"] = (pd.Series(
+                _codes + 1, index=sub.index, dtype="Float64"
+            ).where(_codes >= 0))
         frames.append(sub)
 
     return pd.concat(frames, ignore_index=True)

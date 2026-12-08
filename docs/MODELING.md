@@ -8,7 +8,7 @@
 python src/model/load_historical.py
 ```
 
-Loads and unifies 10 seasons (2016-17 to 2025-26) of vaastav's per-season `merged_gw.csv` files into one table (`load_all_seasons()`), then appends any 2026-27+ gameweeks this project's own collector has captured directly from the live FPL API (`load_live.py`, via `load_all_seasons_with_live()` — a no-op until the collector has captured at least one finished gameweek). Saved to `data/processed/historical_gw.parquet` (253,578 vaastav rows currently; grows as live gameweeks are collected). Uses the 33 columns present in every vaastav season (minutes, goals, assists, bonus, BPS, ICT index, value, etc.) — xG/xA fields from vaastav are excluded, since they only exist for 2022-23 onward there and including them would mean dropping most of the training data.
+Loads and unifies 10 seasons (2016-17 to 2025-26) of vaastav's per-season `merged_gw.csv` files into one table (`load_all_seasons()`), then appends any 2026-27+ gameweeks this project's own collector has captured directly from the live FPL API (`load_live.py`, via `load_all_seasons_with_live()` — a no-op until the collector has captured at least one finished gameweek). Saved to `data/processed/historical_gw.parquet` (253,578 vaastav rows plus 7,911 live-collected 2026-27 rows currently; grows as live gameweeks are collected). Uses the 33 columns present in every vaastav season (minutes, goals, assists, bonus, BPS, ICT index, value, etc.) — xG/xA fields from vaastav are excluded, since they only exist for 2022-23 onward there and including them would mean dropping most of the training data.
 
 **vaastav is a historical bootstrap, not this project's basis.** It exists solely to cover 2016-17–2025-26, the one window FPL's own API cannot provide — verified directly: once a season ends, `element-summary`'s per-gameweek `history` is empty and `history_past` only ever returns season-TOTAL aggregates, never gameweek-by-gameweek rows, for any past season. There's no official or unofficial way to pull old per-gameweek data from FPL itself. Every 2026-27+ gameweek, by contrast, is captured live and directly from FPL — see `load_live.py` below — and carries several real fields vaastav's schema can never have, for any season:
 
@@ -53,36 +53,36 @@ Player-level features are grouped by `player_code` (not `element` — see the ca
 python src/model/train.py
 ```
 
-Trains LightGBM models on a fixed allowlist of pre-match-known features (not an exclusion list — a new leaky column added later can't silently become a model input). Uses a **chronological** split, not a random one: everything before 2024-25 trains the models, 2024-25 is the validation season, and 2025-26 is held out entirely, untouched by any training or tuning decision, as a true final check once the model is otherwise finalized. A random split would let the model "see the future" within a season.
+Trains LightGBM models on a fixed allowlist of pre-match-known features (not an exclusion list — a new leaky column added later can't silently become a model input). Uses a **chronological** split, not a random one: everything before 2025-26 trains the models, 2025-26 is the validation season, and 2026-27 is held out entirely, untouched by any training or tuning decision, as a true final check once the season finishes and the model is otherwise finalized. The split rolls forward as seasons complete (2024-25 was the validation season until 2025-26 finished), so a completed season never sits unused and the "final check" season never becomes permanently un-checkable. A random split would let the model "see the future" within a season.
 
 **Two model architectures, compared directly:**
 - **Single-stage** — one LightGBM regressor predicts `total_points` for every row.
-- **Two-stage** — since ~64% of rows are players who didn't play that gameweek at all, this splits the problem into a play classifier (P(plays), AUC 0.934) and a points-conditional-on-playing regressor, combined as `P(plays) × E[points | plays]`, on the hypothesis that a single regressor was spending most of its error budget on the play/didn't-play distinction. **Result: this didn't help much** — two-stage MAE (0.984) barely beat single-stage (0.986). The single model was already implicitly learning that distinction well via its existing minutes-based features. Kept in the pipeline and reported on every run as a documented negative result, not discarded.
+- **Two-stage** — since ~64% of rows are players who didn't play that gameweek at all, this splits the problem into a play classifier (P(plays), AUC 0.944) and a points-conditional-on-playing regressor, combined as `P(plays) × E[points | plays]`, on the hypothesis that a single regressor was spending most of its error budget on the play/didn't-play distinction. **Result: this didn't help much** — on the current validation two-stage MAE (0.960) barely beats single-stage (0.960). The single model was already implicitly learning that distinction well via its existing minutes-based features. Kept in the pipeline and reported on every run as a documented negative result, not discarded.
 
 **Two baselines, reported with different confidence:**
 - A genuinely leak-free naive baseline — the player's own rolling 5-gameweek average (already a model feature, shifted by 1 gameweek).
 - FPL's own published `xP`. This one carries an explicit caveat from the data source's own maintainer: `xP` is scraped from FPL's `ep_this` field, and since the scraper runs after each gameweek ends, the archived value may contain information FPL updated post-match — the update cadence for that field isn't documented. This makes it an informative but not fully trustworthy comparison, not a guaranteed-clean pre-match target. Reported as such rather than treated as ground truth.
 
-**Current validation results (2024-25 season, full dataset):**
+**Current validation results (2025-26 season, full dataset):**
 
 | | MAE | RMSE |
 |---|---|---|
-| Single-stage model | 0.986 | 1.914 |
-| Two-stage model | 0.984 | 1.914 |
-| Naive baseline (rolling-5 average) | 1.052 | 2.069 |
-| FPL's own xP (caveat above) | 0.904 | 1.757 |
+| Single-stage model | 0.960 | 1.927 |
+| Two-stage model | 0.960 | 1.927 |
+| Naive baseline (rolling-5 average) | 1.052 | 2.110 |
+| FPL's own xP (caveat above) | 1.070 | 2.372 |
 
-Both models beat the clean naive baseline. Neither yet beats FPL's own xP overall — but restricting to rows where the player actually played tells a different story:
+Both models beat the clean naive baseline — and on this season both also beat FPL's own xP overall (on the previous 2024-25 validation it was ahead, 0.904 vs 0.986, so its advantage did not carry over). Restricting to rows where the player actually played keeps the same ordering:
 
-| (played rows only, n=11,566) | MAE |
+| (played rows only, n=11,498) | MAE |
 |---|---|
-| Single-stage model | 1.832 |
-| Naive baseline | 2.053 |
-| FPL's own xP | 1.759 |
+| Single-stage model | 1.963 |
+| Naive baseline | 2.217 |
+| FPL's own xP | 2.630 |
 
-The gap to FPL's xP shrinks from ~0.08 (full dataset) to ~0.07 (played only) — most of the overall gap is concentrated in non-playing rows, where FPL's xP likely draws on real injury/team-news signals (press conferences, training reports) that a model built purely on historical box-score stats has no way to see. This reframes the next step: closing the remaining gap isn't primarily a modeling problem, it's a data problem — see [Future Improvements](../README.md#future-improvements).
+The model's lead over FPL's xP is wider on played rows (~0.67) than overall (~0.11), which puts last season's reading in perspective: the gap there was concentrated in non-playing rows, where FPL's xP likely draws on real injury/team-news signals (press conferences, training reports) that a model built purely on historical box-score stats has no way to see. One season is one sample and the ordering can flip season to season — which is exactly why the split rolls forward instead of being tuned to a single year.
 
-Adding `new_player_baseline` (see Feature Engineering) improved both models measurably: single-stage MAE 1.003 → 0.986, two-stage 1.001 → 0.984 — real, verified gains from giving the model signal for the ~70-130 players every season who otherwise had no rolling history to draw on.
+Adding `new_player_baseline` (see Feature Engineering) improved both models measurably on the then-validation season 2024-25: single-stage MAE 1.003 → 0.986, two-stage 1.001 → 0.984 — real, verified gains from giving the model signal for the ~70-130 players every season who otherwise had no rolling history to draw on.
 
 Highest-importance features in the single-stage model: `new_player_baseline` is now the single most important feature in the model (ahead of `ict_index_avg_last_5`, `ict_index_avg_last_3`, `bps_avg_last_5`, `bps_avg_last_3`) — a stronger confirmation of its value than the MAE improvement alone.
 
@@ -114,7 +114,7 @@ Deliberately decoupled from the trained model — it takes a plain DataFrame of 
 
 Verified two ways:
 - Against the full 587-player live bootstrap pool: correct squad size, exact position quotas, under budget, ≤3 per team, valid starting XI formation. Pre-season `form` is 0 for every player right now (no gameweeks played yet), so this only proves the solver logic is correct — not that it picks good players.
-- Against real historical data (2025-26 GW20, using each player's rolling-5 average as a stand-in for predicted points) — 2025-26 rather than the 2024-25 validation season deliberately, since it's the untouched final-holdout season and its player pool is far closer to who's actually in the Premier League now: correctly selects strong current picks — Hugo Ekitiké (8.4 pts, Liverpool), Rayan Cherki (8.0 pts, Man City), Matheus Nunes (8.0 pts, Man City) — within budget (£91.7m/£100m), with the highest scorers in the starting XI and lower scorers correctly benched.
+- Against real historical data (2025-26 GW20, using each player's rolling-5 average as a stand-in for predicted points) — 2025-26 deliberately, since it is the most recent complete season and its player pool is far closer to who's actually in the Premier League now: correctly selects strong current picks — Hugo Ekitiké (8.4 pts, Liverpool), Rayan Cherki (8.0 pts, Man City), Matheus Nunes (8.0 pts, Man City) — within budget (£91.7m/£100m), with the highest scorers in the starting XI and lower scorers correctly benched.
 
 ### Transfer optimizer
 

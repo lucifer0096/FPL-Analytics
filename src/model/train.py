@@ -2,10 +2,14 @@
 
 Uses a chronological train/validation split (never random) -- this is time-series
 data, and a random split would let the model "see the future" (train on gameweek
-20 while validating on gameweek 10 of the same season). The validation set is
-2024-25 (the most recent complete season at model-build time); everything before
-it trains the model. 2025-26 is held out entirely, untouched by any training or
-tuning decision, as a true final check once the model is otherwise finalized.
+20 while validating on gameweek 10 of the same season). The split ROLLS FORWARD
+as seasons complete: the validation set is the most recent complete season
+(2025-26), everything before it trains the model, and the season now in
+progress (2026-27) is held out entirely, untouched by any training or tuning
+decision, as a true final check once it finishes. (It previously validated on
+2024-25 with 2025-26 held out; once 2025-26 finished, keeping that arrangement
+would have left a whole completed season unused for training -- and the
+"final check" season permanently un-checkable.)
 
 Only a fixed, explicit allowlist of pre-match-known columns is used as model
 input (FEATURE_COLUMNS below) -- deliberately an allowlist, not "every column
@@ -46,8 +50,8 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import mean_absolute_error, mean_squared_error, roc_auc_score
 
-VALIDATION_SEASON = "2024-25"
-FINAL_HOLDOUT_SEASON = "2025-26"  # never touched during training/tuning
+VALIDATION_SEASON = "2025-26"
+FINAL_HOLDOUT_SEASON = "2026-27"  # never touched during training/tuning
 EXCLUDED_SEASONS = [FINAL_HOLDOUT_SEASON]
 
 TARGET_COLUMN = "total_points"
