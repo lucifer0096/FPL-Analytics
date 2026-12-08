@@ -282,3 +282,144 @@ def test_historical_page_renders_offline():
     assert [h.value for h in at.header if "Project overview" in h.value], (
         "Historical page did not render its Project overview section"
     )
+
+
+def _bd_fixtures(rows: list):
+    """Minimal fixtures frame for blank/double detection: FPL's own
+    `event` + team ids + kickoff, which is all the detector reads."""
+    import pandas as pd
+
+    return pd.DataFrame(rows, columns=["event", "team_h", "team_a",
+                                       "kickoff_time"])
+
+
+def _bd_bootstrap(n_teams: int = 10) -> dict:
+    return {"teams": [{"id": i, "name": f"Team{i}"}
+                      for i in range(1, n_teams + 1)],
+            "elements": []}
+
+
+def test_blank_double_detection_finds_doubles_and_blanks(monkeypatch):
+    """Detection is a count, not a guess: within one gameweek a team with
+    2+ fixtures DOUBLES and a team with 0 BLANKS, and only gameweeks that
+    actually contain one of those are reported -- a perfectly even
+    gameweek alongside them must not appear."""
+    future = "2027-03-01T15:00:00Z"
+    fx = _bd_fixtures([
+        # GW30: Team1/Team2 meet twice (both double); Team3,8,9,10 absent.
+        {"event": 30, "team_h": 1, "team_a": 2, "kickoff_time": future},
+        {"event": 30, "team_h": 1, "team_a": 2, "kickoff_time": future},
+        {"event": 30, "team_h": 4, "team_a": 5, "kickoff_time": future},
+        {"event": 30, "team_h": 6, "team_a": 7, "kickoff_time": future},
+        # GW31: every one of the 10 teams exactly once -> even, not reported.
+        {"event": 31, "team_h": 1, "team_a": 3, "kickoff_time": future},
+        {"event": 31, "team_h": 2, "team_a": 4, "kickoff_time": future},
+        {"event": 31, "team_h": 5, "team_a": 6, "kickoff_time": future},
+        {"event": 31, "team_h": 7, "team_a": 8, "kickoff_time": future},
+        {"event": 31, "team_h": 9, "team_a": 10, "kickoff_time": future},
+    ])
+    monkeypatch.setattr(shared, "_load_fixtures_df", lambda: fx)
+    monkeypatch.setattr(shared, "_load_bootstrap", _bd_bootstrap)
+    shared.blank_double_gameweeks.clear()
+
+    rows, note = shared.blank_double_gameweeks(upcoming_only=True)
+
+    assert [r["gw"] for r in rows] == [30], "only the affected GW should appear"
+    assert rows[0]["doubles"] == ["Team1", "Team2"]
+    # Blanks arrive name-sorted (plain string sort, same as every other
+    # name list this app returns) -- Team10 therefore precedes Team3.
+    assert rows[0]["blanks"] == ["Team10", "Team3", "Team8", "Team9"]
+    assert rows[0]["matches"] == 4
+    assert "blank team-slot" in note and "double team-slot" in note
+
+
+def test_blank_double_gameweeks_says_so_when_the_season_is_even(monkeypatch):
+    """Early in a season FPL's list is perfectly even, which is the
+    CORRECT state -- the note must say exactly that rather than leaving an
+    empty table the reader could mistake for missing data."""
+    future = "2027-03-01T15:00:00Z"
+    # A full even round per gameweek: all 10 teams exactly once (5 matches),
+    # which is what FPL's published fixture list looks like before any
+    # rearrangement.
+    fx = _bd_fixtures([
+        {"event": gw, "team_h": a, "team_a": b, "kickoff_time": future}
+        for gw in range(30, 35)
+        for a, b in [(1, 2), (3, 4), (5, 6), (7, 8), (9, 10)]
+    ])
+    monkeypatch.setattr(shared, "_load_fixtures_df", lambda: fx)
+    monkeypatch.setattr(shared, "_load_bootstrap", _bd_bootstrap)
+    shared.blank_double_gameweeks.clear()
+
+    rows, note = shared.blank_double_gameweeks(upcoming_only=True)
+
+    assert rows == []
+    assert "No blank or double gameweeks scheduled yet" in note
+    assert "rearranged" in note, "the note must explain WHY none exist yet"
+
+
+def test_blank_double_gameweeks_ignores_gameweeks_already_played(monkeypatch):
+    """upcoming_only must drop a gameweek whose fixtures have already
+    kicked off -- re-litigating a blank that already happened would push
+    the reader toward a decision about a deadline that has passed."""
+    past, future = "2026-08-01T15:00:00Z", "2027-03-01T15:00:00Z"
+    fx = _bd_fixtures([
+        # GW1 (played): Team1 doubles and Team3 blanks -- must be excluded.
+        {"event": 1, "team_h": 1, "team_a": 2, "kickoff_time": past},
+        {"event": 1, "team_h": 1, "team_a": 2, "kickoff_time": past},
+        # GW30 (future): same shape -- must be kept.
+        {"event": 30, "team_h": 1, "team_a": 2, "kickoff_time": future},
+        {"event": 30, "team_h": 1, "team_a": 2, "kickoff_time": future},
+        {"event": 30, "team_h": 4, "team_a": 5, "kickoff_time": future},
+        {"event": 30, "team_h": 6, "team_a": 7, "kickoff_time": future},
+    ])
+    monkeypatch.setattr(shared, "_load_fixtures_df", lambda: fx)
+    monkeypatch.setattr(shared, "_load_bootstrap", _bd_bootstrap)
+    shared.blank_double_gameweeks.clear()
+
+    rows, _ = shared.blank_double_gameweeks(upcoming_only=True)
+    assert [r["gw"] for r in rows] == [30]
+
+    # upcoming_only=False still reports the played gameweek (historical view).
+    shared.blank_double_gameweeks.clear()
+    all_rows, _ = shared.blank_double_gameweeks(upcoming_only=False)
+    assert [r["gw"] for r in all_rows] == [1, 30]
+
+
+def test_blank_double_gameweeks_honest_without_fixtures(monkeypatch):
+    """Before the collector's first run there are no fixtures to count --
+    an honest note, never a fabricated blank/double list."""
+    import pandas as pd
+
+    monkeypatch.setattr(shared, "_load_fixtures_df", pd.DataFrame)
+    monkeypatch.setattr(shared, "_load_bootstrap", _bd_bootstrap)
+    shared.blank_double_gameweeks.clear()
+
+    rows, note = shared.blank_double_gameweeks()
+
+    assert rows == []
+    assert "No fixtures collected yet" in note
+
+
+def test_fixtures_tab_renders_blank_double_section():
+    """The blank/double strip must reach the Fixtures tab with its counting
+    method stated (0 fixtures = blank, 2+ = double, counted from FPL's own
+    gameweek field) and with whichever state the current fixture list is in:
+    affected gameweeks listed, or the honest 'none scheduled yet' note that
+    correctly describes an un-rearranged season."""
+    shared.blank_double_gameweeks.clear()
+    at = _run(HOME_PAGE)
+    assert not at.exception, "\n".join(e.message for e in at.exception)
+    headers = [h.value for h in at.subheader]
+    assert any("Blank & double gameweeks" in h for h in headers), (
+        "the blank/double strip never reached the Fixtures tab")
+
+    captions = " ".join(c.value for c in at.caption)
+    # The method is stated in every state -- the reader always sees what the
+    # counts come from rather than a bare list of team names.
+    assert "0 fixtures" in captions and "2+ fixtures" in captions
+    assert "gameweek field" in captions
+
+    drew_rows = "team-slot" in captions
+    stated_even = "No blank or double gameweeks scheduled yet" in captions
+    assert drew_rows or stated_even, (
+        "neither the affected-gameweek note nor the 'none yet' note rendered")

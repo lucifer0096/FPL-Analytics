@@ -2125,6 +2125,84 @@ def player_season_stats(player_id: int) -> dict:
 
 
 @st.cache_data(ttl=60)
+def blank_double_gameweeks(upcoming_only: bool = True) -> tuple:
+    """(rows, note) -- per gameweek, which real teams BLANK (no fixture at
+    all that gameweek) and which DOUBLE (two or more), the two scheduling
+    facts that drive chip timing and transfer planning.
+
+    Detection is countable and unambiguous: group fixtures.csv by FPL's own
+    `event` field, count each team's fixtures inside it, then compare that
+    against the full 20-team list from bootstrap -- 0 fixtures = blank,
+    2+ = double. Nothing is inferred from difficulty ratings or kickoff
+    gaps, so there is no threshold to argue about.
+
+    Honest by construction, and the caller's caption repeats each point:
+
+    - FPL publishes a full, even season first (380 matches over 38
+      gameweeks, every team once), and blanks/doubles only appear once
+      fixtures get REARRANGED. Early in a season this therefore returns
+      "none scheduled yet" -- which is the correct state, not missing
+      data, and the note says so instead of rendering an empty table.
+    - A gameweek with NO fixture rows at all is skipped rather than
+      reported as "all 20 teams blank": with no rows there is nothing to
+      count, and calling every team blank would be an inference the data
+      does not support.
+    - `upcoming_only` drops gameweeks whose fixtures have already kicked
+      off, so the strip never re-litigates a blank that already happened.
+
+    Returns ([], honest note) when no fixtures have been collected yet."""
+    fx = _load_fixtures_df()
+    if fx.empty or "event" not in fx.columns:
+        return [], "No fixtures collected yet -- blanks and doubles cannot be detected."
+
+    raw = _load_bootstrap()
+    team_id_to_name = {t["id"]: t["name"] for t in raw.get("teams") or []}
+
+    # FPL's own event column: matches not yet assigned to a gameweek carry
+    # no event and are excluded (they belong to no GW, so they blank none).
+    events = pd.to_numeric(fx.get("event"), errors="coerce")
+    assigned = fx[events.notna()].copy()
+    assigned["event"] = events.dropna().astype(int)
+
+    if upcoming_only:
+        kickoff = pd.to_datetime(assigned.get("kickoff_time"),
+                                 utc=True, errors="coerce")
+        assigned = assigned[kickoff > pd.Timestamp.now(tz="UTC")]
+
+    rows = []
+    for gw, group in assigned.groupby("event"):
+        counts = pd.concat([group["team_h"], group["team_a"]]).value_counts()
+        doubles = sorted(team_id_to_name[t] for t, n in counts.items() if n > 1)
+        blanks = sorted(name for tid, name in team_id_to_name.items()
+                        if counts.get(tid, 0) == 0)
+        if not doubles and not blanks:
+            continue
+        rows.append({
+            "gw": int(gw),
+            "matches": int(len(group)),
+            "doubles": doubles,
+            "blanks": blanks,
+        })
+    rows.sort(key=lambda r: r["gw"])
+
+    if not rows:
+        note = ("No blank or double gameweeks scheduled yet — FPL's fixture "
+                "list is currently even (every team plays once per "
+                "gameweek). Blanks and doubles appear only once fixtures "
+                "get rearranged; this updates as soon as they do.")
+        return [], note
+
+    n_blank = sum(len(r["blanks"]) for r in rows)
+    n_double = sum(len(r["doubles"]) for r in rows)
+    note = (f"{len(rows)} upcoming gameweek(s) affected: "
+            f"{n_blank} blank team-slot(s), {n_double} double team-slot(s). "
+            "Counts come from fixtures.csv grouped by FPL's own gameweek "
+            "field; a gameweek with no fixtures at all is not counted as "
+            "everybody blanking.")
+    return rows, note
+
+
+@st.cache_data(ttl=60)
 def team_upcoming_fixtures(n_gws: int = 3) -> dict:
     """Each real Premier League team's next N gameweeks' opponents and FPL's
     own published fixture-difficulty rating (1-5, verified directly against

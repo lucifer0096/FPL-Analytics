@@ -23,7 +23,7 @@ from shared import (
     load_current_squad_picks, build_live_squad_df, load_joined_leagues, live_price_changes, likely_price_movers,
     tonight_price_projections,
     differential_finder, league_wide_status_flags, premier_league_table_with_movement,
-    season_leaderboards, team_insights, team_upcoming_fixtures, average_fixture_difficulty, suggest_captain, is_gameweek_live, due_a_goal,
+    season_leaderboards, team_insights, team_upcoming_fixtures, average_fixture_difficulty, suggest_captain, is_gameweek_live, due_a_goal, blank_double_gameweeks,
     ep_next_player_pool, _current_season_label,
     _load_bootstrap, gameweek_fixtures, rotation_risk_flags,
     render_pitch, inject_shared_css, render_sidebar, render_data_status,
@@ -1448,6 +1448,35 @@ def _render_fixtures_tab():
             )
         rows_html += "</div>"
         st.markdown(rows_html, unsafe_allow_html=True)
+
+    # Season-level scheduling strip, deliberately OUTSIDE the if/else above:
+    # blank/double gameweeks are a property of the whole fixture list, not of
+    # the one gameweek the slider selected, and they are the single strongest
+    # signal for chip timing and transfer planning.
+    st.divider()
+    st.subheader("📅 Blank & double gameweeks")
+    bgw_rows, bgw_note = blank_double_gameweeks()
+    st.caption(
+        "Counted, not guessed: fixtures grouped by FPL's own gameweek field, then "
+        "compared against the full 20-team list — a team with 0 fixtures that "
+        "gameweek BLANKS, a team with 2+ fixtures DOUBLES. FPL publishes a full, "
+        "even season first and only creates blanks/doubles by rearranging it, so "
+        "early in the season an empty result is the correct state, not missing "
+        "data. " + bgw_note
+    )
+    if bgw_rows:
+        strip = pd.DataFrame(bgw_rows)
+        strip["doubles"] = strip["doubles"].apply(
+            lambda names: ", ".join(names) or "—")
+        strip["blanks"] = strip["blanks"].apply(
+            lambda names: ", ".join(names) or "—")
+        st.dataframe(
+            strip.rename(columns={
+                "gw": "GW", "matches": "Matches",
+                "doubles": "Double (2+ fixtures)", "blanks": "Blank (0 fixtures)",
+            }),
+            width="stretch", hide_index=True,
+        )
 
 
 with tab_fixtures:
