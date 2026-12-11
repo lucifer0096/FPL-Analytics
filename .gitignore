@@ -61,3 +61,4 @@ models/*.txt
 # points-given-played files stay ignored -- only the single-stage model is
 # actually used at inference time (see train.py's two-stage negative result).
 !models/xp_model_single_stage.txt
+Selma-Thread-Transcript.txt
