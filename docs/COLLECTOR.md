@@ -8,7 +8,7 @@
 pip install -r requirements.txt
 
 # Optional: snapshot a specific manager's team history/picks too
-export FPL_ENTRY_ID=1132016   # or set FPL_ENTRY_ID on Windows
+export FPL_ENTRY_ID=<your-entry-id>   # or set FPL_ENTRY_ID on Windows
 
 python src/collector/snapshot.py
 ```
