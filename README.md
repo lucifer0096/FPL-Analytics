@@ -188,3 +188,15 @@ Open items only — completed work is listed separately below so this section re
 - CI skips pushes touching only `data/**`/`models/**` — the collector commits fallback refreshes to `main` every 30 minutes, and each was queueing a full test run that exercised no code.
 - replaced all 26 deprecated `st.dataframe(..., use_container_width=True)` calls with the documented equivalent `width="stretch"` (also `st.dataframe`'s default), clearing the deprecation warnings every page render emitted on Streamlit ≥1.63.
 - a full FPL-enthusiast UI pass over the Home page, all CSS-only and both-theme/reduced-motion safe — styled deadline decision bar (pulsing LIVE pill while a gameweek runs), transfer proposal cards (OUT → IN with a per-pair xP-delta badge, Free/Hit/Unlimited state chips and next-3 fixture difficulty chips), real +/- deltas on My Squad's headline metrics (GW points vs FPL's real all-managers average; overall-rank places moved), glassy chip-availability cards, a League Tracker **Move since last GW** column (FPL's own `last_rank`, 🥇🥈🥉 medals, your-rank delta), value bars + medals on every Season Insights leaderboard (pure-CSS `Styler.bar`, no new dependency), and "✓ n of yours" pills on Fixtures & Results. The offline AppTest suite pins the proposal cards and fixture pills to real element markup rather than the injected CSS class names, so a silently-omitted widget fails CI instead of passing on a substring match. See Dashboard above.
+
+## Credits / Inspiration
+
+Some roadmap items were inspired by a project shared on
+[AI Lounge](https://ai.lounge.ai) (reviewed Dec 2026). Inspiration for
+planned features only — no code was copied.
+
+- [fpl-gameweek-brief](https://ai.lounge.ai/p/an-fpl-brief-built-around-your-own-squad-and-your-mini-dec-14-2026)
+  by Suman Reddy — personalized gameweek brief from your team ID, mini-league
+  rival-threat flags, and a weekly model scorecard. The team-ID squad view,
+  weekly brief, rival differentials and public scorecard on this project's
+  roadmap came from seeing that framing.
