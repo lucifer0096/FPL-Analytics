@@ -270,6 +270,36 @@ def refresh_gw_ledger() -> bool:
     return wrote
 
 
+def refresh_scorecard() -> bool:
+    """Regenerate data/scorecard/scorecard.json for the current season.
+
+    Best-effort: scoring only happens for gameweeks that already have an
+    immutable pre-deadline snapshot AND a completed ledger row. If there are no
+    snapshots yet, this still refreshes the backtest block from models/metrics.json.
+    Never raises into the main refresh flow.
+    """
+    season = _current_season_dir()
+    if not season:
+        print("No season dir found -- skipping scorecard refresh")
+        return False
+    try:
+        src_dir = os.path.join(os.path.dirname(__file__), "..")
+        if src_dir not in sys.path:
+            sys.path.insert(0, src_dir)
+        from scorecard import generate_scorecard_for_season
+
+        payload, changed = generate_scorecard_for_season(season)
+        live = (payload or {}).get("live", {})
+        print(
+            f"Scorecard {'updated' if changed else 'unchanged'} for {season} "
+            f"(scored_gws={live.get('scored_gws', 0)})"
+        )
+        return changed
+    except Exception as exc:
+        print(f"Scorecard refresh skipped ({exc})")
+        return False
+
+
 def main():
     any_refreshed = refresh_bootstrap()
     any_refreshed = refresh_fixtures() or any_refreshed
@@ -282,6 +312,8 @@ def main():
         any_refreshed = refresh_leagues(ENTRY_ID) or any_refreshed
     else:
         print("FPL_ENTRY_ID not set -- skipping entry/squad/league fallbacks.")
+
+    any_refreshed = refresh_scorecard() or any_refreshed
 
     sys.exit(0 if any_refreshed else 1)
 
