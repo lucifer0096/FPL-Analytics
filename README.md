@@ -57,7 +57,7 @@ The dashboard is [deployed on Streamlit Community Cloud](https://fpl-analytics-d
 
 **Stage 3 (done): squad optimizer.** Squad builder, transfer optimizer, and chip-timing advisor, all encoding FPL's real rules (verified against the live API, not assumed) and tested against real historical data. See [Squad Optimizer](#squad-optimizer) below.
 
-**Stage 4 (done): dashboard.** A two-page Streamlit app: a Home page for the manager's real, live 2026-27 squad/points/league standings, and a Historical & Model page for demo squad-building modes and methodology. See [Dashboard](#dashboard) below.
+**Stage 4 (done): dashboard.** A multi-page Streamlit app: a Home page for the manager's real, live 2026-27 squad/points/league standings, plus Historical & Model, Team Lookup, Mini-League Rivals, Weekly Brief, and Model Scorecard pages. See [Dashboard](#dashboard) below.
 
 **Stage 5 (in progress): live season.** The 2026-27 season started 21 Aug 2026 — the collector now captures real gameweek data as it happens (see the `_latest_live_gw` fix in [Dashboard](#dashboard) below), and the Home page shows the manager's actual squad/points/transfers/league standings rather than a demo.
 
@@ -89,6 +89,8 @@ FPL-Analytics/
 ├── data/
 │   ├── raw/                # Gitignored — raw API snapshots, regenerate anytime
 │   ├── dashboard_*.json/csv # Committed deploy fallbacks (bootstrap, fixtures, entry, squad, leagues)
+│   ├── briefs/             # Committed per-gameweek markdown briefs (archive, browsed by the dashboard)
+│   ├── scorecard/          # Committed public model scorecard (pre-deadline live track record)
 │   ├── gw_ledger/          # Per-season gameweek ledger CSVs
 │   └── processed/          # historical_gw.parquet + features.parquet committed for deploy; rest gitignored
 ├── app/
@@ -97,7 +99,11 @@ FPL-Analytics/
 │   ├── test_shared_live.py # Live-sync checks against real FPL data (see Automated Collection)
 │   ├── test_app_offline.py # Offline dashboard render tests via AppTest — no network needed (see Known Issues)
 │   └── pages/
-│       └── 1_Historical_and_Model.py  # Second page -- demo Squad Builder modes, model metrics, past seasons
+│       ├── 1_Historical_and_Model.py  # Demo Squad Builder modes, model metrics, past seasons
+│       ├── 2_Team_Lookup.py           # Public team-ID lookup: real squad + xP + captain/bench + transfer suggestions
+│       ├── 3_Mini_League.py           # Mini-league standings, rival squads, EO/differentials and threat flags
+│       ├── 4_Weekly_Brief.py          # Archive browser for the committed per-gameweek briefs
+│       └── 5_Scorecard.py             # Public live model scorecard (pre-deadline) vs backtest
 ├── docs/
 │   ├── my-fpl-history.html # Manager history page, served via GitHub Pages
 │   ├── COLLECTOR.md        # Deep-dive: every file the collector writes, scheduling, automation, live vs fallback data
@@ -144,12 +150,16 @@ FPL's real rules (verified against the live API, not assumed), the PuLP squad bu
 
 ## Dashboard
 
-Two-page Streamlit app — **`streamlit run app/app.py`**, or open the **[live deployment →](https://fpl-analytics-dashboard.streamlit.app/)**.
+Multi-page Streamlit app — **`streamlit run app/app.py`**, or open the **[live deployment →](https://fpl-analytics-dashboard.streamlit.app/)**.
 
 - **Home (live, current season)** — 8 tabs: My Squad (your real picks + live points), Transfers (gated optimizer, real free-transfer tracking, injury flags, differentials), Chip Advisor (real chip availability), League Tracker (real private-league standings), Price Changes (risers/fallers + tonight's projections), PL Table, Season Insights (incl. an xG "due a goal" table — expected vs actual returns), Fixtures & Results (incl. blank & double gameweek detection). Every number is live-first from FPL's API with a 60s cache, falling back to the committed files only if the API is unreachable.
 - **Historical & Model** — completed-season insights, Team of the Season, Model Performance (live from `models/metrics.json`), Past Seasons (live from the collector's saved history).
+- **Team Lookup** — enter any public FPL team ID to load that manager's real squad with model xP, a recommended captain/bench order, and transfer suggestions from the existing optimizer. Read-only via the public FPL API; the team ID stays only in the browser session (nothing is written to disk).
+- **Mini-League Rivals** — enter a classic mini-league ID (and optionally your own team ID, or reuse the Team Lookup ID) to see standings, rival squads for the top rivals, effective ownership vs your squad with model xP attached, and rival threat flags. Analysis is computed only over squads actually fetched; large leagues are capped/sampled with an explicit note. Read-only, session-only IDs.
+- **Weekly Brief** — browses the committed per-gameweek brief archive (`data/briefs/{season}/gw{gw}.md`). Each brief is generated from the xP model and collector data (captaincy, fixture swings, price risers/fallers, chip-timing note) and is fully offline from committed files.
+- **Model Scorecard** — public, running track record: per-gameweek and rolling/season-to-date MAE for the model vs the naive baseline vs FPL's own xP. Live rows come only from immutable snapshots captured before each gameweek's deadline and scored against the completed ledger (never retro-fitted); the 2025-26 chronological validation is shown separately as a labelled backtest.
 
-Tab-by-tab detail, look-and-feel notes and the two-page design rationale: **[docs/DASHBOARD.md](docs/DASHBOARD.md#dashboard)**.
+Tab-by-tab/detail notes and design rationale: **[docs/DASHBOARD.md](docs/DASHBOARD.md#dashboard)**.
 
 ## Known Issues Found & Fixed
 
@@ -198,5 +208,5 @@ planned features only — no code was copied.
 - [fpl-gameweek-brief](https://ai.lounge.ai/p/an-fpl-brief-built-around-your-own-squad-and-your-mini-dec-14-2026)
   by Suman Reddy — personalized gameweek brief from your team ID, mini-league
   rival-threat flags, and a weekly model scorecard. The team-ID squad view,
-  weekly brief, rival differentials and public scorecard on this project's
-  roadmap came from seeing that framing.
+  weekly brief, rival differentials and public scorecard in this project were
+  inspired by that framing (implemented here with this repo's own model/data).
