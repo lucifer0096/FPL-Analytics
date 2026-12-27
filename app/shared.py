@@ -3418,10 +3418,10 @@ def recommend_team_lineup(squad_df: pd.DataFrame):
     vice = None
     if not starters.empty:
         cap_row = starters.iloc[0]
-        captain = {"name": cap_row.get("web_name") or cap_row.get("name"), "player_id": int(cap_row["player_id"]), "model_xp": float(cap_row["predicted_points"])}
+        captain = {"name": cap_row.get("web_name") or cap_row.get("name"), "player_id": int(cap_row["player_id"]), "model_xp": float(cap_row["predicted_points"]), "position": cap_row.get("position"), "team": cap_row.get("team")}
         if len(starters) > 1:
             v = starters.iloc[1]
-            vice = {"name": v.get("web_name") or v.get("name"), "player_id": int(v["player_id"]), "model_xp": float(v["predicted_points"])}
+            vice = {"name": v.get("web_name") or v.get("name"), "player_id": int(v["player_id"]), "model_xp": float(v["predicted_points"]), "position": v.get("position"), "team": v.get("team")}
     note = None
     return df, {"captain": captain, "vice": vice, "bench_order": bench_order, "note": note}
 
