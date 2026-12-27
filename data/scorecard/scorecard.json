@@ -1,0 +1,45 @@
+{
+  "backtest": {
+    "caveat": "Backtest only (2025-26 was held out from training). Not a live result; the historical FPL xP source warns its scraped xP may include post-match information, so that baseline is informative rather than fully leak-free.",
+    "fpl_xp_mae": 1.0701,
+    "label": "backtest",
+    "model_mae": 0.9597,
+    "n_rows": 29757,
+    "naive_mae": 1.0518,
+    "season": "2025-26",
+    "source": "models/metrics.json chronological validation split"
+  },
+  "generated_at": "2026-12-27T06:25:51Z",
+  "honesty_rules": [
+    "Live predictions are captured before the gameweek deadline and are never overwritten or retro-fitted.",
+    "Backtest numbers come from the 2025-26 chronological validation split and are labelled separately from live results.",
+    "MAE is over all matched player-gameweek rows; sample size is shown for every figure.",
+    "Rolling MAE pools the most recent 5 scored gameweeks; season-to-date pools every scored gameweek (row-level MAE, not an average of weekly MAEs).",
+    "FPL's own ep_next/xP baseline is recorded as published at snapshot time; the historical source warns its scraped xP may include post-match information, so the backtest comparison carries that caveat."
+  ],
+  "live": {
+    "label": "live",
+    "note": "Live rows exist only for gameweeks with an immutable pre-deadline snapshot and a completed ledger result. No live snapshots scored yet.",
+    "pending_snapshot_gws": [],
+    "per_gameweek": [],
+    "rolling": {
+      "fpl_xp_mae": null,
+      "fpl_xp_n": 0,
+      "model_mae": null,
+      "n": 0,
+      "naive_mae": null,
+      "naive_n": 0
+    },
+    "rolling_window": 5,
+    "scored_gws": 0,
+    "season_to_date": {
+      "fpl_xp_mae": null,
+      "fpl_xp_n": 0,
+      "model_mae": null,
+      "n": 0,
+      "naive_mae": null,
+      "naive_n": 0
+    }
+  },
+  "season": "2026-27"
+}
