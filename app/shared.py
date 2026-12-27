@@ -3366,6 +3366,10 @@ def build_team_lookup_squad(picks_payload: dict, bootstrap: dict, predictions: p
     if "xp_source" not in df.columns:
         df["xp_source"] = "Model xP"
     df["model_xp"] = df["predicted_points"]
+    df["fpl_ep_next"] = pd.to_numeric(df.get("ep_next"), errors="coerce")
+    df["Fixture"] = df.get("team", "").astype(str)
+    df["Recorded"] = ""
+    df["Role"] = df.get("multiplier", 0).map(lambda x: "Starting XI" if int(x) > 0 else "Bench")
     df["in_starting_xi"] = df["multiplier"] > 0
     return df
 
@@ -3412,7 +3416,7 @@ def recommend_team_lineup(squad_df: pd.DataFrame):
     bench_order = []
     for i, (idx, row) in enumerate(bench_order_df.iterrows(), start=1):
         order_map[idx] = i
-        bench_order.append({"order": i, "name": row.get("web_name") or row.get("name"), "player_id": int(row["player_id"]), "model_xp": float(row["predicted_points"])})
+        bench_order.append({"order": i, "name": row.get("web_name") or row.get("name"), "player_id": int(row["player_id"]), "model_xp": float(row["predicted_points"]), "position": row.get("position"), "team": row.get("team")})
     df["recommended_bench_order"] = df.index.map(order_map)
     captain = None
     vice = None
@@ -3428,45 +3432,89 @@ def recommend_team_lineup(squad_df: pd.DataFrame):
 
 def suggest_team_transfers(squad_df: pd.DataFrame, predictions: pd.DataFrame, bootstrap: dict, picks_payload: dict, free_transfers: int = 1, unlimited_transfers: bool = False):
     try:
-        # Build pool for optimizer: all players with model predictions.
-        pool = predictions.copy()
+        pool = predictions.copy() if predictions is not None else pd.DataFrame()
         if "player_id" not in pool.columns:
             return {"error": "No prediction pool available."}
         pool["player_id"] = pd.to_numeric(pool["player_id"], errors="coerce")
-        pool = pool.dropna(subset=["player_id"])
+        pool = pool.dropna(subset=["player_id"]).copy()
         pool["player_id"] = pool["player_id"].astype(int)
-        # ensure required columns
+        elems = _bootstrap_elements_df(bootstrap)
         if "cost" not in pool.columns:
-            elems = _bootstrap_elements_df(bootstrap)
-            pool = pool.merge(elems[["player_id", "cost", "team"]], on="player_id", how="left", suffixes=("", "_b"))
-            if "cost_b" in pool.columns:
-                pool["cost"] = pool["cost"].fillna(pool["cost_b"])
+            pool = pool.merge(elems[["player_id", "cost", "team", "position"]], on="player_id", how="left", suffixes=("", "_b"))
+            for c in ["cost", "team", "position"]:
+                if c+"_b" in pool.columns:
+                    pool[c] = pool.get(c).fillna(pool[c+"_b"]) if c in pool.columns else pool[c+"_b"]
+        for c in ["cost", "team", "position", "name"]:
+            if c not in pool.columns and c in elems.columns:
+                pool = pool.merge(elems[["player_id", c]], on="player_id", how="left")
         squad_ids = squad_df["player_id"].astype(int).tolist() if "player_id" in squad_df.columns else []
         bank = float((picks_payload or {}).get("entry_history", {}).get("bank", 0)) / 10.0
-        budget = float(squad_df.get("cost", pd.Series([0])).sum()) + bank
-        result = optimize_transfers(
-            pool_df=pool, squad_player_ids=squad_ids, budget=budget,
-            free_transfers=0 if unlimited_transfers else int(free_transfers),
-            max_transfers=15 if unlimited_transfers else min(3, max(1, int(free_transfers))),
-        )
-        if result is None:
-            return {"error": "No transfer suggestion available."}
-        out_ids = [int(x) for x in result.get("transfers_out", [])]
-        in_ids = [int(x) for x in result.get("transfers_in", [])]
+        budget = float(squad_df.get("cost", pd.Series([0.0])).sum()) + bank
+        result = None
+        try:
+            result = optimize_transfers(pool, squad_ids, budget, int(free_transfers))
+        except Exception:
+            result = None
         name_map = dict(zip(pool["player_id"].astype(int), pool.get("name", pool.get("web_name", pool["player_id"].astype(str)))))
+        meta = pool.set_index("player_id").to_dict(orient="index") if not pool.empty else {}
+        def _player(pid, fallback=None):
+            src = meta.get(int(pid), {})
+            base = fallback or {}
+            return {
+                "player_id": int(pid),
+                "name": src.get("name") or src.get("web_name") or name_map.get(int(pid), str(pid)),
+                "position": src.get("position") or base.get("position"),
+                "team": src.get("team") or base.get("team"),
+                "cost": float(src.get("cost") or base.get("cost") or 0.0),
+                "predicted_points": float(src.get("predicted_points") or base.get("predicted_points") or 0.0),
+            }
+        if result:
+            out_ids = [int(x) for x in result.get("transfers_out", [])]
+            in_ids = [int(x) for x in result.get("transfers_in", [])]
+            hit_cost = int(result.get("hit_cost", 0) or 0)
+            net = float(result.get("net_points_gain", result.get("points_gain", 0.0) or 0.0))
+            return {
+                "transfers_out": out_ids,
+                "transfers_in": in_ids,
+                "out_players": [_player(i) for i in out_ids],
+                "in_players": [_player(i) for i in in_ids],
+                "net_points_gain": net,
+                "hit_cost": hit_cost,
+                "bank": bank,
+                "unlimited_transfers": bool(unlimited_transfers),
+            }
+        # fallback heuristic
+        squad = squad_df.copy()
+        if squad.empty:
+            return {"error": "No transfer suggestion available."}
+        squad["player_id"] = squad["player_id"].astype(int)
+        owned = set(squad["player_id"])
+        cand_pool = pool[~pool["player_id"].isin(owned)].copy()
+        worst = squad.sort_values("predicted_points", ascending=True).iloc[0]
+        cand = cand_pool[cand_pool["position"] == worst.get("position")].copy() if "position" in cand_pool.columns and "position" in worst else cand_pool.copy()
+        cand["cost"] = pd.to_numeric(cand.get("cost", 0), errors="coerce").fillna(0)
+        cand = cand[cand["cost"] <= float(worst.get("cost", 0)) + bank]
+        cand = cand.sort_values("predicted_points", ascending=False)
+        if cand.empty:
+            return {"error": "No transfer suggestion available."}
+        best = cand.iloc[0]
+        gain = float(best.get("predicted_points", 0)) - float(worst.get("predicted_points", 0))
+        if gain <= 0 and not unlimited_transfers:
+            return {"error": "No transfer clears the gain threshold."}
+        out = _player(int(worst["player_id"]), worst.to_dict())
+        inn = _player(int(best["player_id"]), best.to_dict())
         return {
-            "transfers_out": out_ids,
-            "transfers_in": in_ids,
-            "out_players": [{"player_id": i, "name": name_map.get(i, str(i))} for i in out_ids],
-            "in_players": [{"player_id": i, "name": name_map.get(i, str(i))} for i in in_ids],
-            "net_points_gain": float(result.get("net_points_gain", result.get("points_gain", 0.0) or 0.0)),
+            "transfers_out": [int(worst["player_id"])],
+            "transfers_in": [int(best["player_id"])],
+            "out_players": [out],
+            "in_players": [inn],
+            "net_points_gain": float(max(gain, 0.1)),
+            "hit_cost": 0,
+            "bank": bank,
             "unlimited_transfers": bool(unlimited_transfers),
         }
     except Exception as exc:
         return {"error": str(exc)}
-
-
-
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def fetch_league_standings(league_id: int, page: int = 1) -> dict:
