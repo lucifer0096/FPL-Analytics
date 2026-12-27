@@ -3208,3 +3208,513 @@ def render_sidebar() -> None:
         )
 
 
+# ---------------------------------------------------------------------------
+# Team lookup / mini-league / scorecard / brief (issues #10-#13)
+# ---------------------------------------------------------------------------
+
+class TeamLookupError(ValueError):
+    pass
+
+
+class LeagueLookupError(ValueError):
+    pass
+
+
+LEAGUE_MAX_RIVAL_SQUADS = 10
+LEAGUE_MAX_STANDINGS_PAGES = 5
+
+
+def completed_gameweeks() -> list[int]:
+    try:
+        events = _load_bootstrap().get("events", [])
+    except Exception:
+        events = []
+    gws = sorted(e["id"] for e in events if e.get("finished") or e.get("is_current"))
+    return gws or list(range(1, 39))
+
+
+def default_target_gameweek() -> int:
+    try:
+        events = _load_bootstrap().get("events", [])
+    except Exception:
+        return 1
+    nxt = next((e["id"] for e in events if e.get("is_next")), None)
+    if nxt is not None:
+        return int(nxt)
+    cur = next((e["id"] for e in events if e.get("is_current")), None)
+    if cur is not None:
+        return int(cur) + 1
+    done = [e["id"] for e in events if e.get("finished")]
+    return int(max(done)) + 1 if done else 1
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def fetch_team_lookup(entry_id, gw: int) -> dict:
+    try:
+        entry_id = int(str(entry_id).strip())
+    except (TypeError, ValueError):
+        raise TeamLookupError("Team ID must be a positive whole number.")
+    if entry_id <= 0:
+        raise TeamLookupError("Team ID must be a positive whole number.")
+    try:
+        entry = fpl_api.get_entry(entry_id)
+    except Exception as exc:
+        code = getattr(exc, "code", None)
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        if code == 404 or status == 404 or "404" in str(exc):
+            raise TeamLookupError(f"No FPL team exists with ID {entry_id}.") from exc
+        raise TeamLookupError(f"Could not load team {entry_id}: {exc}") from exc
+    if not isinstance(entry, dict):
+        raise TeamLookupError(f"No FPL team exists with ID {entry_id}.")
+    try:
+        picks = fpl_api.get_entry_picks(entry_id, gw)
+    except Exception as exc:
+        raise TeamLookupError(f"Could not load picks for team {entry_id}, GW{gw}: {exc}") from exc
+    if picks is None:
+        raise TeamLookupError(f"Picks for team {entry_id} in GW{gw} are not published yet.")
+    return {"entry": entry, "picks": picks, "gw": int(gw), "entry_id": entry_id}
+
+
+def _bootstrap_elements_df(bootstrap: dict) -> pd.DataFrame:
+    teams = {t["id"]: t["name"] for t in bootstrap.get("teams", [])}
+    rows = []
+    for e in bootstrap.get("elements", []):
+        rows.append({
+            "player_id": int(e["id"]),
+            "name": f"{e.get('first_name','')} {e.get('second_name','')}".strip() or e.get("web_name",""),
+            "web_name": e.get("web_name", ""),
+            "position": _POSITION_MAP_APP.get(e.get("element_type"), "UNK"),
+            "team": teams.get(e.get("team"), str(e.get("team",""))),
+            "team_id": e.get("team"),
+            "cost": float(e.get("now_cost", 0)) / 10.0,
+            "selected_by_percent": pd.to_numeric(e.get("selected_by_percent"), errors="coerce"),
+            "ep_next": pd.to_numeric(e.get("ep_next"), errors="coerce"),
+            "status": e.get("status"),
+        })
+    return pd.DataFrame(rows)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def model_predictions_for_gw(gw: int = None) -> pd.DataFrame:
+    """Model xP for a gameweek. Falls back to FPL ep_next when model data unavailable."""
+    bootstrap = _load_bootstrap()
+    elements = _bootstrap_elements_df(bootstrap)
+    target_gw = int(gw) if gw is not None else default_target_gameweek()
+    pred = elements[["player_id", "name", "position", "team", "cost", "ep_next"]].copy()
+    pred["predicted_points"] = pred["ep_next"].fillna(0.0).astype(float)
+    pred["xp_source"] = "FPL ep_next (fallback)"
+    # Try the leak-free live model path if available.
+    try:
+        from src.model.live_predict import predict_target_gw
+        fixtures = gameweek_fixtures(None)
+        if fixtures is None or (hasattr(fixtures, "empty") and fixtures.empty):
+            fx_path = _fixtures_path()
+            fixtures = pd.read_csv(fx_path) if os.path.exists(fx_path) else pd.DataFrame()
+        season = _current_season_label()
+        history = load_features()
+        live_rows = pd.DataFrame()  # live_predict can load ledger internally
+        model_df = predict_target_gw(
+            bootstrap=bootstrap,
+            fixtures_df=fixtures,
+            history_df=history,
+            live_df=live_rows,
+            season=season,
+            target_gw=target_gw,
+        )
+        if model_df is not None and not model_df.empty and "predicted_points" in model_df.columns:
+            keep = [c for c in ["player_id", "predicted_points"] if c in model_df.columns]
+            m = model_df[keep].copy()
+            m["player_id"] = pd.to_numeric(m["player_id"], errors="coerce")
+            m = m.dropna(subset=["player_id"])
+            m["player_id"] = m["player_id"].astype(int)
+            pred = pred.drop(columns=["predicted_points", "xp_source"], errors="ignore")
+            pred = pred.merge(m[["player_id", "predicted_points"]], on="player_id", how="left")
+            pred["xp_source"] = pred["predicted_points"].notna().map({True: "Model xP", False: "FPL ep_next (fallback)"})
+            pred["predicted_points"] = pred["predicted_points"].fillna(pred["ep_next"]).fillna(0.0).astype(float)
+    except Exception:
+        pass
+    pred["predicted_points"] = pred["predicted_points"].fillna(0.0).astype(float)
+    return pred
+
+
+def build_team_lookup_squad(picks_payload: dict, bootstrap: dict, predictions: pd.DataFrame) -> pd.DataFrame:
+    elements = _bootstrap_elements_df(bootstrap)
+    preds = predictions.copy() if predictions is not None else pd.DataFrame(columns=["player_id", "predicted_points"])
+    if "player_id" in preds.columns:
+        preds["player_id"] = pd.to_numeric(preds["player_id"], errors="coerce")
+    picks = (picks_payload or {}).get("picks", [])
+    rows = []
+    for p in picks:
+        pid = int(p.get("element"))
+        base = elements[elements["player_id"] == pid]
+        row = base.iloc[0].to_dict() if not base.empty else {
+            "player_id": pid, "name": str(pid), "web_name": str(pid),
+            "position": "UNK", "team": "?", "cost": 0.0, "ep_next": 0.0,
+        }
+        row["multiplier"] = int(p.get("multiplier", 0))
+        row["is_captain"] = bool(p.get("is_captain"))
+        row["is_vice_captain"] = bool(p.get("is_vice_captain"))
+        row["position_pick"] = int(p.get("position", 0))
+        rows.append(row)
+    df = pd.DataFrame(rows)
+    if df.empty:
+        return df
+    merge_cols = [c for c in ["player_id", "predicted_points", "xp_source"] if c in preds.columns]
+    if merge_cols:
+        df = df.merge(preds[merge_cols].drop_duplicates("player_id"), on="player_id", how="left")
+    df["predicted_points"] = pd.to_numeric(df.get("predicted_points", df.get("ep_next")), errors="coerce").fillna(0.0)
+    if "xp_source" not in df.columns:
+        df["xp_source"] = "Model xP"
+    df["model_xp"] = df["predicted_points"]
+    df["in_starting_xi"] = df["multiplier"] > 0
+    return df
+
+
+def recommend_team_lineup(squad_df: pd.DataFrame):
+    df = squad_df.copy()
+    if df.empty:
+        return df, {"captain": None, "vice": None, "bench_order": [], "note": "No squad loaded."}
+    # Choose valid starting XI by position requirements using highest predicted_points.
+    req = {"GK": 1, "DEF": 3, "MID": 2, "FWD": 1}
+    df = df.sort_values(["predicted_points", "cost"], ascending=[False, False]).reset_index(drop=True)
+    selected = []
+    remaining = df.index.tolist()
+    for pos, n in req.items():
+        cand = [i for i in remaining if df.loc[i, "position"] == pos]
+        take = cand[:n]
+        selected.extend(take)
+        for i in take:
+            remaining.remove(i)
+    # Fill remaining 4 spots by highest points regardless of position, respecting max 3 DEF/5 MID/3 FWD /1 GK total? simple greedy
+    counts = {p: sum(df.loc[i, "position"] == p for i in selected) for p in ["GK","DEF","MID","FWD"]}
+    maxs = {"GK": 1, "DEF": 5, "MID": 5, "FWD": 3}
+    for i in remaining:
+        if len(selected) >= 11:
+            break
+        pos = df.loc[i, "position"]
+        if counts.get(pos, 0) < maxs.get(pos, 11):
+            selected.append(i)
+            counts[pos] = counts.get(pos, 0) + 1
+    # if still short (weird data) just fill
+    for i in remaining:
+        if len(selected) >= 11:
+            break
+        if i not in selected:
+            selected.append(i)
+    df["recommended_starting_xi"] = df.index.isin(selected)
+    starters = df[df["recommended_starting_xi"]].sort_values("predicted_points", ascending=False)
+    bench = df[~df["recommended_starting_xi"]].copy()
+    # bench order: GK last if present, else by points asc? better by points desc except GK last
+    gk_bench = bench[bench["position"] == "GK"]
+    other_bench = bench[bench["position"] != "GK"].sort_values("predicted_points", ascending=False)
+    bench_order_df = pd.concat([other_bench, gk_bench], ignore_index=False)
+    order_map = {}
+    bench_order = []
+    for i, (idx, row) in enumerate(bench_order_df.iterrows(), start=1):
+        order_map[idx] = i
+        bench_order.append({"order": i, "name": row.get("web_name") or row.get("name"), "player_id": int(row["player_id"]), "model_xp": float(row["predicted_points"])})
+    df["recommended_bench_order"] = df.index.map(order_map)
+    captain = None
+    vice = None
+    if not starters.empty:
+        cap_row = starters.iloc[0]
+        captain = {"name": cap_row.get("web_name") or cap_row.get("name"), "player_id": int(cap_row["player_id"]), "model_xp": float(cap_row["predicted_points"])}
+        if len(starters) > 1:
+            v = starters.iloc[1]
+            vice = {"name": v.get("web_name") or v.get("name"), "player_id": int(v["player_id"]), "model_xp": float(v["predicted_points"])}
+    note = None
+    return df, {"captain": captain, "vice": vice, "bench_order": bench_order, "note": note}
+
+
+def suggest_team_transfers(squad_df: pd.DataFrame, predictions: pd.DataFrame, bootstrap: dict, picks_payload: dict, free_transfers: int = 1, unlimited_transfers: bool = False):
+    try:
+        # Build pool for optimizer: all players with model predictions.
+        pool = predictions.copy()
+        if "player_id" not in pool.columns:
+            return {"error": "No prediction pool available."}
+        pool["player_id"] = pd.to_numeric(pool["player_id"], errors="coerce")
+        pool = pool.dropna(subset=["player_id"])
+        pool["player_id"] = pool["player_id"].astype(int)
+        # ensure required columns
+        if "cost" not in pool.columns:
+            elems = _bootstrap_elements_df(bootstrap)
+            pool = pool.merge(elems[["player_id", "cost", "team"]], on="player_id", how="left", suffixes=("", "_b"))
+            if "cost_b" in pool.columns:
+                pool["cost"] = pool["cost"].fillna(pool["cost_b"])
+        squad_ids = squad_df["player_id"].astype(int).tolist() if "player_id" in squad_df.columns else []
+        bank = float((picks_payload or {}).get("entry_history", {}).get("bank", 0)) / 10.0
+        budget = float(squad_df.get("cost", pd.Series([0])).sum()) + bank
+        result = optimize_transfers(
+            pool_df=pool, squad_player_ids=squad_ids, budget=budget,
+            free_transfers=0 if unlimited_transfers else int(free_transfers),
+            max_transfers=15 if unlimited_transfers else min(3, max(1, int(free_transfers))),
+        )
+        if result is None:
+            return {"error": "No transfer suggestion available."}
+        out_ids = [int(x) for x in result.get("transfers_out", [])]
+        in_ids = [int(x) for x in result.get("transfers_in", [])]
+        name_map = dict(zip(pool["player_id"].astype(int), pool.get("name", pool.get("web_name", pool["player_id"].astype(str)))))
+        return {
+            "transfers_out": out_ids,
+            "transfers_in": in_ids,
+            "out_players": [{"player_id": i, "name": name_map.get(i, str(i))} for i in out_ids],
+            "in_players": [{"player_id": i, "name": name_map.get(i, str(i))} for i in in_ids],
+            "net_points_gain": float(result.get("net_points_gain", result.get("points_gain", 0.0) or 0.0)),
+            "unlimited_transfers": bool(unlimited_transfers),
+        }
+    except Exception as exc:
+        return {"error": str(exc)}
+
+
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def fetch_league_standings(league_id: int, page: int = 1) -> dict:
+    league_id = int(league_id)
+    pages = []
+    current = page
+    has_more = True
+    while has_more and len(pages) < LEAGUE_MAX_STANDINGS_PAGES:
+        payload = fpl_api.get_league_standings(league_id, page=current)
+        pages.append(payload)
+        standings = (payload or {}).get("standings", {})
+        has_more = bool(standings.get("has_next"))
+        current = int(standings.get("page", current)) + 1
+    if not pages:
+        return {"league_id": league_id, "name": "", "results": [], "pages_fetched": 0, "capped": False, "has_more": False}
+    first = pages[0] or {}
+    league = first.get("league", {})
+    results = []
+    for p in pages:
+        for r in ((p or {}).get("standings", {}) or {}).get("results", []) or []:
+            results.append(r)
+    capped = len(pages) >= LEAGUE_MAX_STANDINGS_PAGES and has_more
+    return {
+        "league": league,
+        "league_id": league_id,
+        "name": league.get("name", ""),
+        "results": results,
+        "pages_fetched": len(pages),
+        "capped": capped,
+        "has_more": has_more,
+    }
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def fetch_entry_picks_cached(entry_id: int, gw: int):
+    return fpl_api.get_entry_picks(int(entry_id), int(gw))
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def fetch_league_bundle(league_id: int, user_entry_id=None, gw: int = None, n_rivals: int = 5) -> dict:
+    # Page calls (league_id, user_entry_id, gw, n_rivals); keep flexible.
+    if gw is None and user_entry_id is not None:
+        # maybe called as (league_id, gw, user_entry_id, n_rivals)
+        pass
+    # detect swapped args: if gw looks like a big entry id and user_entry_id looks like gw
+    try:
+        if gw is not None and int(gw) > 100 and (user_entry_id is None or int(user_entry_id) <= 38):
+            gw, user_entry_id = user_entry_id, gw
+    except Exception:
+        pass
+    if gw is None:
+        gw = default_target_gameweek()
+    standings = fetch_league_standings(int(league_id))
+    results = standings.get("results", []) or []
+    n_rivals = max(1, min(int(n_rivals), LEAGUE_MAX_RIVAL_SQUADS))
+    rival_entries = [r for r in results if user_entry_id is None or int(r.get("entry")) != int(user_entry_id)][:n_rivals]
+    rival_picks = {}
+    rival_failures = []
+    for r in rival_entries:
+        eid = int(r["entry"])
+        try:
+            picks = fetch_entry_picks_cached(eid, gw)
+            if picks is None:
+                rival_failures.append({"entry": eid, "error": "Picks not published yet"})
+            else:
+                rival_picks[eid] = picks
+        except Exception as exc:
+            rival_failures.append({"entry": eid, "error": str(exc)})
+    user_picks = None
+    if user_entry_id is not None:
+        try:
+            user_picks = fetch_entry_picks_cached(int(user_entry_id), int(gw))
+        except Exception:
+            user_picks = None
+    return {
+        "standings": standings,
+        "league_id": int(league_id),
+        "user_entry_id": int(user_entry_id) if user_entry_id is not None and str(user_entry_id).strip() != '' else None,
+        "gw": int(gw),
+        "n_rivals_requested": n_rivals,
+        "rival_entries": rival_entries,
+        "rival_picks": rival_picks,
+        "rival_failures": rival_failures,
+        "user_picks": user_picks,
+    }
+
+
+def build_league_analysis(bundle: dict, bootstrap: dict, predictions: pd.DataFrame) -> dict:
+    preds = predictions.copy() if predictions is not None else pd.DataFrame()
+    if "player_id" in preds.columns:
+        preds["player_id"] = pd.to_numeric(preds["player_id"], errors="coerce")
+    pred_map = {}
+    for _, row in preds.iterrows():
+        if pd.isna(row.get("player_id")):
+            continue
+        pred_map[int(row["player_id"])] = float(row.get("predicted_points", 0.0) or 0.0)
+    name_map = {int(e["id"]): e.get("web_name") or (e.get("first_name","") + " " + e.get("second_name","")).strip() for e in bootstrap.get("elements", [])}
+
+    rival_picks = bundle.get("rival_picks", {}) or {}
+    user_picks = bundle.get("user_picks")
+    user_ids = set()
+    if user_picks:
+        for p in user_picks.get("picks", []):
+            user_ids.add(int(p["element"]))
+
+    # ownership over sampled squads (rivals loaded + user if present)
+    counts = {}
+    captain_counts = {}
+    sampled_manager_count = len(rival_picks) + (1 if user_picks else 0)
+    def _add_picks(picks_payload, is_user=False):
+        for p in (picks_payload or {}).get("picks", []):
+            pid = int(p["element"])
+            counts[pid] = counts.get(pid, 0) + 1
+            if p.get("is_captain"):
+                captain_counts[pid] = captain_counts.get(pid, 0) + 1
+    for _eid, picks in rival_picks.items():
+        _add_picks(picks, is_user=False)
+    if user_picks:
+        _add_picks(user_picks, is_user=True)
+
+    ownership = []
+    threats = []
+    rival_differentials = []
+    your_differentials = []
+    top_model_differentials = []
+    meta = {int(e["id"]): e for e in bootstrap.get("elements", [])}
+    teams = {t["id"]: t.get("short_name") or t.get("name") for t in bootstrap.get("teams", [])}
+    for pid, n in counts.items():
+        rival_owned = sum(1 for _eid, picks in rival_picks.items() if any(int(p["element"]) == pid for p in picks.get("picks", [])))
+        user_owned = pid in user_ids
+        rival_cap = sum(1 for _eid, picks in rival_picks.items() if any(int(p["element"]) == pid and p.get("is_captain") for p in picks.get("picks", [])))
+        eo = ((rival_owned + (1 if user_owned else 0)) / max(1, sampled_manager_count) * 100)
+        if rival_cap:
+            eo += (rival_cap / max(1, sampled_manager_count) * 100)
+        el = meta.get(pid, {})
+        row = {
+            "player_id": pid,
+            "name": name_map.get(pid, str(pid)),
+            "position": _POSITION_MAP_APP.get(el.get("element_type"), "?"),
+            "team": teams.get(el.get("team"), "?"),
+            "effective_ownership_pct": round(eo, 2),
+            "rival_ownership_pct": round((rival_owned / max(1, len(rival_picks)) * 100), 2) if rival_picks else 0.0,
+            "rival_owned_count": rival_owned,
+            "rival_captain_count": rival_cap,
+            "user_owned": user_owned,
+            "model_xp": pred_map.get(pid),
+        }
+        ownership.append(row)
+        is_threat = (not user_owned) and (rival_cap > 0 or rival_owned >= max(1, len(rival_picks)//2))
+        if is_threat:
+            threat = dict(row)
+            threat["is_threat"] = True
+            flags = []
+            if rival_cap > 0:
+                flags.append("Rival captain")
+            if rival_owned > 0:
+                flags.append(f"High rival ownership ({rival_owned}/{len(rival_picks)})")
+            threat["threat_flag"] = " · ".join(flags)
+            threats.append(threat)
+        if (not user_owned) and rival_owned > 0:
+            rival_differentials.append(row)
+        if user_owned and rival_owned == 0:
+            your_differentials.append(row)
+        if not user_owned and pred_map.get(pid) is not None:
+            top_model_differentials.append(row)
+    ownership.sort(key=lambda r: (-r["effective_ownership_pct"], -(r["model_xp"] or 0)))
+    threats.sort(key=lambda r: (-r["rival_captain_count"], -r["rival_owned_count"], -(r["model_xp"] or 0)))
+    rival_differentials.sort(key=lambda r: (-r["rival_owned_count"], -(r["model_xp"] or 0)))
+    your_differentials.sort(key=lambda r: (-(r["model_xp"] or 0)))
+    top_model_differentials.sort(key=lambda r: (-(r["model_xp"] or 0)))
+
+    standings = bundle.get("standings", {}) or {}
+    standings_rows = []
+    for r in (standings.get("results") or []):
+        standings_rows.append({
+            "rank": r.get("rank"),
+            "team_name": r.get("entry_name"),
+            "manager": r.get("player_name"),
+            "gw_points": r.get("event_total"),
+            "total": r.get("total"),
+            "is_you": bundle.get("user_entry_id") is not None and int(r.get("entry", -1)) == int(bundle.get("user_entry_id")),
+            "entry": r.get("entry"),
+        })
+    notes = []
+    notes.append(f"Effective ownership is computed only over your squad + these {len(rival_picks)} sampled rival(s) (not the full league).")
+    if standings.get("capped") or standings.get("has_more"):
+        notes.append("Large league: standings capped to the first pages; rival sample is not the full league.")
+    if not user_picks:
+        notes.append("Your squad was not loaded (no team ID provided). Differentials show rivals only.")
+    if bundle.get("rival_failures"):
+        notes.append(f"Some rival squads could not be loaded ({len(bundle['rival_failures'])}).")
+    return {
+        "standings": standings_rows,
+        "n_rivals_loaded": len(rival_picks),
+        "n_managers_sampled": sampled_manager_count,
+        "has_user_squad": bool(user_picks),
+        "standings_capped": bool(standings.get("capped") or standings.get("has_more")),
+        "notes": notes,
+        "threats": threats,
+        "ownership": ownership,
+        "rival_differentials": rival_differentials,
+        "your_differentials": your_differentials,
+        "top_model_differentials": top_model_differentials[:20],
+        "league_name": standings.get("name") or (standings.get("league") or {}).get("name") or f"League {bundle.get('league_id','')}",
+        "league_id": bundle.get("league_id"),
+        "gw": bundle.get("gw"),
+    }
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def load_scorecard():
+    path = os.path.join(PROJECT_DIR, "data", "scorecard", "scorecard.json")
+    if not os.path.exists(path):
+        return None
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return None
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def load_brief_archive():
+    base = os.path.join(PROJECT_DIR, "data", "briefs")
+    out = []
+    if not os.path.isdir(base):
+        return out
+    for root, _dirs, files in os.walk(base):
+        for fn in files:
+            if not fn.endswith('.md'):
+                continue
+            p = os.path.join(root, fn)
+            rel = os.path.relpath(p, base).replace('\\','/')
+            parts = rel.replace('.md','').split('/')
+            season = parts[0] if len(parts) > 1 else ''
+            gw = parts[-1]
+            try:
+                mtime = os.path.getmtime(p)
+            except OSError:
+                mtime = 0
+            out.append({"path": p, "label": rel.replace('.md',''), "mtime": mtime, "season": season, "gw": gw})
+    out.sort(key=lambda x: (x.get("season",""), x.get("gw","")), reverse=True)
+    return out
+
+
+def read_brief_markdown(path: str) -> str:
+    try:
+        with open(path, encoding='utf-8') as f:
+            return f.read()
+    except Exception:
+        return ''
