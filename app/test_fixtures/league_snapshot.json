@@ -1,0 +1,796 @@
+{
+  "league_id": 700001,
+  "gw": 14,
+  "user_entry_id": 900001,
+  "n_rivals": 4,
+  "league_payload": {
+    "league": {
+      "id": 700001,
+      "name": "Fixture Mini-League",
+      "entries": 5
+    },
+    "standings": {
+      "has_next": false,
+      "page": 1,
+      "results": [
+        {
+          "rank": 1,
+          "entry": 900002,
+          "entry_name": "Rival One",
+          "player_name": "R One",
+          "event_total": 61,
+          "total": 900
+        },
+        {
+          "rank": 2,
+          "entry": 900003,
+          "entry_name": "Rival Two",
+          "player_name": "R Two",
+          "event_total": 58,
+          "total": 880
+        },
+        {
+          "rank": 3,
+          "entry": 900001,
+          "entry_name": "Fixture FC",
+          "player_name": "Test Manager",
+          "event_total": 52,
+          "total": 812
+        },
+        {
+          "rank": 4,
+          "entry": 900004,
+          "entry_name": "Rival Three",
+          "player_name": "R Three",
+          "event_total": 49,
+          "total": 800
+        },
+        {
+          "rank": 5,
+          "entry": 900005,
+          "entry_name": "Rival Four",
+          "player_name": "R Four",
+          "event_total": 44,
+          "total": 790
+        }
+      ]
+    }
+  },
+  "entry_picks": {
+    "900002": {
+      "active_chip": null,
+      "entry_history": {
+        "event": 14,
+        "points": 55,
+        "total_points": 900,
+        "bank": 0,
+        "value": 1000
+      },
+      "picks": [
+        {
+          "element": 2,
+          "position": 1,
+          "multiplier": 2,
+          "is_captain": true,
+          "is_vice_captain": true,
+          "element_type": 1,
+          "selling_price": 49
+        },
+        {
+          "element": 11,
+          "position": 2,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 2,
+          "selling_price": 50
+        },
+        {
+          "element": 204,
+          "position": 3,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 2,
+          "selling_price": 43
+        },
+        {
+          "element": 207,
+          "position": 4,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 2,
+          "selling_price": 42
+        },
+        {
+          "element": 303,
+          "position": 5,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 2,
+          "selling_price": 38
+        },
+        {
+          "element": 35,
+          "position": 6,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 3,
+          "selling_price": 48
+        },
+        {
+          "element": 102,
+          "position": 7,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 3,
+          "selling_price": 46
+        },
+        {
+          "element": 212,
+          "position": 8,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 3,
+          "selling_price": 42
+        },
+        {
+          "element": 605,
+          "position": 9,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 3,
+          "selling_price": 43
+        },
+        {
+          "element": 195,
+          "position": 10,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 4,
+          "selling_price": 47
+        },
+        {
+          "element": 197,
+          "position": 11,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 4,
+          "selling_price": 45
+        },
+        {
+          "element": 3,
+          "position": 12,
+          "multiplier": 0,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 1,
+          "selling_price": 49
+        },
+        {
+          "element": 306,
+          "position": 13,
+          "multiplier": 0,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 2,
+          "selling_price": 38
+        },
+        {
+          "element": 607,
+          "position": 14,
+          "multiplier": 0,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 3,
+          "selling_price": 45
+        },
+        {
+          "element": 582,
+          "position": 15,
+          "multiplier": 0,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 4,
+          "selling_price": 53
+        }
+      ]
+    },
+    "900003": {
+      "active_chip": null,
+      "entry_history": {
+        "event": 14,
+        "points": 55,
+        "total_points": 900,
+        "bank": 0,
+        "value": 1000
+      },
+      "picks": [
+        {
+          "element": 2,
+          "position": 1,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": true,
+          "element_type": 1,
+          "selling_price": 49
+        },
+        {
+          "element": 11,
+          "position": 2,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 2,
+          "selling_price": 50
+        },
+        {
+          "element": 204,
+          "position": 3,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 2,
+          "selling_price": 43
+        },
+        {
+          "element": 207,
+          "position": 4,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 2,
+          "selling_price": 42
+        },
+        {
+          "element": 303,
+          "position": 5,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 2,
+          "selling_price": 38
+        },
+        {
+          "element": 189,
+          "position": 6,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 3,
+          "selling_price": 43
+        },
+        {
+          "element": 191,
+          "position": 7,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 3,
+          "selling_price": 45
+        },
+        {
+          "element": 192,
+          "position": 8,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 3,
+          "selling_price": 45
+        },
+        {
+          "element": 288,
+          "position": 9,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 3,
+          "selling_price": 43
+        },
+        {
+          "element": 106,
+          "position": 10,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 4,
+          "selling_price": 77
+        },
+        {
+          "element": 298,
+          "position": 11,
+          "multiplier": 2,
+          "is_captain": true,
+          "is_vice_captain": false,
+          "element_type": 4,
+          "selling_price": 45
+        },
+        {
+          "element": 3,
+          "position": 12,
+          "multiplier": 0,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 1,
+          "selling_price": 49
+        },
+        {
+          "element": 306,
+          "position": 13,
+          "multiplier": 0,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 2,
+          "selling_price": 38
+        },
+        {
+          "element": 289,
+          "position": 14,
+          "multiplier": 0,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 3,
+          "selling_price": 43
+        },
+        {
+          "element": 582,
+          "position": 15,
+          "multiplier": 0,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 4,
+          "selling_price": 53
+        }
+      ]
+    },
+    "900004": {
+      "active_chip": null,
+      "entry_history": {
+        "event": 14,
+        "points": 55,
+        "total_points": 900,
+        "bank": 0,
+        "value": 1000
+      },
+      "picks": [
+        {
+          "element": 2,
+          "position": 1,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": true,
+          "element_type": 1,
+          "selling_price": 49
+        },
+        {
+          "element": 89,
+          "position": 2,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 2,
+          "selling_price": 43
+        },
+        {
+          "element": 182,
+          "position": 3,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 2,
+          "selling_price": 38
+        },
+        {
+          "element": 277,
+          "position": 4,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 2,
+          "selling_price": 39
+        },
+        {
+          "element": 573,
+          "position": 5,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 2,
+          "selling_price": 43
+        },
+        {
+          "element": 102,
+          "position": 6,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 3,
+          "selling_price": 46
+        },
+        {
+          "element": 189,
+          "position": 7,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 3,
+          "selling_price": 43
+        },
+        {
+          "element": 191,
+          "position": 8,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 3,
+          "selling_price": 45
+        },
+        {
+          "element": 288,
+          "position": 9,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 3,
+          "selling_price": 43
+        },
+        {
+          "element": 25,
+          "position": 10,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 4,
+          "selling_price": 69
+        },
+        {
+          "element": 569,
+          "position": 11,
+          "multiplier": 2,
+          "is_captain": true,
+          "is_vice_captain": false,
+          "element_type": 4,
+          "selling_price": 56
+        },
+        {
+          "element": 83,
+          "position": 12,
+          "multiplier": 0,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 1,
+          "selling_price": 44
+        },
+        {
+          "element": 670,
+          "position": 13,
+          "multiplier": 0,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 2,
+          "selling_price": 40
+        },
+        {
+          "element": 289,
+          "position": 14,
+          "multiplier": 0,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 3,
+          "selling_price": 43
+        },
+        {
+          "element": 582,
+          "position": 15,
+          "multiplier": 0,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 4,
+          "selling_price": 53
+        }
+      ]
+    },
+    "900005": {
+      "active_chip": null,
+      "entry_history": {
+        "event": 14,
+        "points": 55,
+        "total_points": 900,
+        "bank": 0,
+        "value": 1000
+      },
+      "picks": [
+        {
+          "element": 83,
+          "position": 1,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": true,
+          "element_type": 1,
+          "selling_price": 44
+        },
+        {
+          "element": 173,
+          "position": 2,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 2,
+          "selling_price": 39
+        },
+        {
+          "element": 175,
+          "position": 3,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 2,
+          "selling_price": 38
+        },
+        {
+          "element": 177,
+          "position": 4,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 2,
+          "selling_price": 39
+        },
+        {
+          "element": 277,
+          "position": 5,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 2,
+          "selling_price": 39
+        },
+        {
+          "element": 7,
+          "position": 6,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 3,
+          "selling_price": 52
+        },
+        {
+          "element": 270,
+          "position": 7,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 3,
+          "selling_price": 43
+        },
+        {
+          "element": 288,
+          "position": 8,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 3,
+          "selling_price": 43
+        },
+        {
+          "element": 289,
+          "position": 9,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 3,
+          "selling_price": 43
+        },
+        {
+          "element": 80,
+          "position": 10,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 4,
+          "selling_price": 55
+        },
+        {
+          "element": 271,
+          "position": 11,
+          "multiplier": 2,
+          "is_captain": true,
+          "is_vice_captain": false,
+          "element_type": 4,
+          "selling_price": 53
+        },
+        {
+          "element": 661,
+          "position": 12,
+          "multiplier": 0,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 1,
+          "selling_price": 40
+        },
+        {
+          "element": 660,
+          "position": 13,
+          "multiplier": 0,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 2,
+          "selling_price": 40
+        },
+        {
+          "element": 662,
+          "position": 14,
+          "multiplier": 0,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 3,
+          "selling_price": 45
+        },
+        {
+          "element": 272,
+          "position": 15,
+          "multiplier": 0,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 4,
+          "selling_price": 42
+        }
+      ]
+    },
+    "900001": {
+      "active_chip": null,
+      "entry_history": {
+        "event": 14,
+        "points": 52,
+        "total_points": 812,
+        "bank": 5,
+        "value": 1012
+      },
+      "picks": [
+        {
+          "element": 111,
+          "position": 1,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 1,
+          "selling_price": 38
+        },
+        {
+          "element": 175,
+          "position": 2,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 2,
+          "selling_price": 38
+        },
+        {
+          "element": 182,
+          "position": 3,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 2,
+          "selling_price": 38
+        },
+        {
+          "element": 259,
+          "position": 4,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 2,
+          "selling_price": 38
+        },
+        {
+          "element": 303,
+          "position": 5,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 2,
+          "selling_price": 38
+        },
+        {
+          "element": 50,
+          "position": 6,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 3,
+          "selling_price": 43
+        },
+        {
+          "element": 51,
+          "position": 7,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 3,
+          "selling_price": 42
+        },
+        {
+          "element": 134,
+          "position": 8,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 3,
+          "selling_price": 43
+        },
+        {
+          "element": 189,
+          "position": 9,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 3,
+          "selling_price": 43
+        },
+        {
+          "element": 107,
+          "position": 10,
+          "multiplier": 1,
+          "is_captain": false,
+          "is_vice_captain": true,
+          "element_type": 4,
+          "selling_price": 44
+        },
+        {
+          "element": 272,
+          "position": 11,
+          "multiplier": 2,
+          "is_captain": true,
+          "is_vice_captain": false,
+          "element_type": 4,
+          "selling_price": 42
+        },
+        {
+          "element": 497,
+          "position": 12,
+          "multiplier": 0,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 1,
+          "selling_price": 38
+        },
+        {
+          "element": 306,
+          "position": 13,
+          "multiplier": 0,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 2,
+          "selling_price": 38
+        },
+        {
+          "element": 212,
+          "position": 14,
+          "multiplier": 0,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 3,
+          "selling_price": 42
+        },
+        {
+          "element": 349,
+          "position": 15,
+          "multiplier": 0,
+          "is_captain": false,
+          "is_vice_captain": false,
+          "element_type": 4,
+          "selling_price": 44
+        }
+      ]
+    }
+  }
+}
