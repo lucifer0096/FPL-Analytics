@@ -22,3 +22,7 @@ pulp>=2.7
 # exist in whatever gets installed.
 streamlit>=1.67.0
 pytest>=9.2.0
+# Parquet engine -- pandas reads/writes every processed dataset through it
+# (requirements.txt pins pyarrow==25.0.1; this floor was missing here, so a
+# re-resolve from this file alone would have dropped the pin).
+pyarrow>=15.0
