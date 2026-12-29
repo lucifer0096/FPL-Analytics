@@ -20,6 +20,7 @@ from shared import (
     inject_shared_css,
     model_predictions_for_gw,
     recommend_team_lineup,
+    render_pitch,
     render_sidebar,
     suggest_team_transfers,
 )
@@ -202,6 +203,17 @@ if loaded:
             })
             st.dataframe(table.round({"Price (£m)": 1, "Model xP": 2, "FPL ep_next": 2}),
                          width="stretch", hide_index=True)
+
+        st.markdown("#### Pitch view — xP heat & recorded captain")
+        if not squad.empty and "predicted_points" in squad.columns:
+            render_pitch(squad, top_player_badge="Highest xP")
+            st.caption(
+                "Green heat strip under each player's points scales with model xP relative to "
+                "this squad's best. The gold ring and C badge mark the recorded captain "
+                "(VC = vice-captain); the star marks the highest-xP player."
+            )
+        else:
+            st.caption("Pitch view needs model xP predictions for this gameweek.")
 
         st.markdown("#### Transfer suggestions")
         st.caption(

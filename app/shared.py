@@ -2311,7 +2311,7 @@ TEAM_PRIMARY_COLOR = {
 }
 
 
-def _player_card_html(row: pd.Series, badge_label: str = None) -> str:
+def _player_card_html(row: pd.Series, badge_label: str = None, heat_fraction: float = None) -> str:
     """One player's shirt-style card: name, price, predicted points, and an
     optional corner badge (e.g. MVP / Player of the Week) for the single
     highest-predicted_points player in the squad.
@@ -2537,10 +2537,33 @@ def _player_card_html(row: pd.Series, badge_label: str = None) -> str:
         if (gw_rows_html or season_rows_html) else ""
     )
     tooltip_wrapper_class = " fpl-has-tooltip" if tooltip_html else ""
+    # Captain gets a gold ring on top of the C badge (Muse #18 pitch view):
+    # visible at a glance even for color-blind-unfriendly screens.
+    is_captain_row = "is_captain" in row.index and bool(row["is_captain"])
+    card_shadow = (
+        "box-shadow: 0 0 0 3px #ffb300, 0 2px 6px rgba(0,0,0,0.35);"
+        if is_captain_row else
+        "box-shadow: 0 2px 6px rgba(0,0,0,0.25);"
+    )
+    # xP heat strip (Muse #18): a thin bar under the points label whose
+    # green intensity/width scales with this player's predicted_points
+    # relative to the squad's best (heat_fraction supplied by render_pitch).
+    heat_html = ""
+    if heat_fraction is not None:
+        frac = max(0.0, min(1.0, float(heat_fraction)))
+        width_pct = int(round(frac * 100))
+        alpha = round(0.18 + 0.62 * frac, 2)
+        heat_html = (
+            f'<div title="xP heat: {width_pct}% of squad best" '
+            f'style="height: 5px; border-radius: 3px; margin-top: 3px; '
+            f'background: rgba(42,150,80,0.12); overflow: hidden;">'
+            f'<div style="height: 100%; width: {width_pct}%; '
+            f'background: rgba(42,150,80,{alpha});"></div></div>'
+        )
     return (
         f'<div class="fpl-player-card{tooltip_wrapper_class}" style="position: relative; background: rgba(255,255,255,0.94); '
         f'border-radius: 8px; padding: 6px 8px; min-width: 92px; max-width: 118px; text-align: center; '
-        f'box-shadow: 0 2px 6px rgba(0,0,0,0.25); font-family: sans-serif;">'
+        f'{card_shadow} font-family: sans-serif;">'
         f'{badge_html}'
         f'{dreamteam_html}'
         f'{scout_html}'
@@ -2552,6 +2575,7 @@ def _player_card_html(row: pd.Series, badge_label: str = None) -> str:
         f'<div style="font-size: 10.5px; color: #555; margin-top: 2px;">£{row["cost"]:.1f}m</div>'
         f'<div style="font-size: 11px; color: #0a6b2f; font-weight: 700; margin-top: 1px;">'
         f'{points_label}</div>'
+        f'{heat_html}'
         f'{ppg_html}'
         f'{fixtures_html}'
         f'{tooltip_html}'
@@ -2580,9 +2604,24 @@ def render_pitch(squad: pd.DataFrame, top_player_badge: str = None) -> None:
 
     top_player_id = squad.loc[squad["predicted_points"].idxmax(), "player_id"] if top_player_badge and len(squad) else None
 
+    # xP heat (Muse #18): each player's predicted_points relative to the
+    # squad's best, clamped to [0, 1]; None when the column is absent.
+    heat_max = None
+    if "predicted_points" in squad.columns and len(squad):
+        try:
+            heat_max = float(pd.to_numeric(squad["predicted_points"], errors="coerce").max())
+        except (TypeError, ValueError):
+            heat_max = None
+
     def _card(row):
         badge = top_player_badge if row["player_id"] == top_player_id else None
-        return _player_card_html(row, badge)
+        heat = None
+        if heat_max:
+            try:
+                heat = max(0.0, min(1.0, float(row["predicted_points"]) / heat_max))
+            except (TypeError, ValueError, KeyError):
+                heat = None
+        return _player_card_html(row, badge, heat_fraction=heat)
 
     rows_html = ""
     for pos in ["GK", "DEF", "MID", "FWD"]:
@@ -3112,9 +3151,62 @@ def inject_shared_css() -> None:
     @media (prefers-reduced-motion: reduce) {
         .fpl-player-card, .app-hero::after, section[data-testid="stMain"],
         .stTabs [aria-selected="true"], div[data-testid="stMetric"],
-        .fpl-live-dot, .fpl-transfer-card {
+        .fpl-live-dot, .fpl-transfer-card, .fpl-skeleton-bar {
             animation: none !important;
         }
+    }
+
+    /* ---- UI-upgrade kit (Muse #18): proof strip, freshness badge,
+       empty states, skeletons, focus visibility, mobile tap targets ---- */
+    :focus-visible { outline: 3px solid var(--fpl-cyan) !important; outline-offset: 2px; }
+    .fpl-proof-strip {
+        display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 16px 0;
+    }
+    .fpl-proof-chip {
+        border: 1px solid rgba(90,60,180,0.35); border-radius: 999px;
+        padding: 7px 14px; font-size: 0.82rem; font-weight: 600;
+        background: linear-gradient(120deg, rgba(42,150,80,0.14), rgba(90,60,180,0.12));
+    }
+    .fpl-proof-chip .fpl-proof-label { opacity: 0.72; font-weight: 700; text-transform: uppercase; font-size: 0.68rem; letter-spacing: 0.04em; margin-right: 6px; }
+    .fpl-fresh-badge {
+        border-radius: 999px; padding: 7px 14px; font-size: 0.82rem; font-weight: 700;
+        border: 1px solid rgba(42,150,80,0.55); background: rgba(42,150,80,0.16);
+        display: inline-flex; align-items: center; gap: 7px;
+    }
+    .fpl-fresh-badge.is-stale { border-color: rgba(232,197,71,0.7); background: rgba(232,197,71,0.20); }
+    .fpl-fresh-badge .fpl-fresh-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--fpl-green); display: inline-block; }
+    .fpl-fresh-badge.is-stale .fpl-fresh-dot { background: #b58900; }
+    .fpl-empty-state {
+        border: 1.5px dashed rgba(127,127,127,0.45); border-radius: 14px;
+        padding: 22px 18px; text-align: center; margin: 10px 0;
+    }
+    .fpl-empty-state .fpl-empty-title { font-weight: 800; font-size: 1.02rem; margin-bottom: 4px; }
+    .fpl-empty-state .fpl-empty-hint { opacity: 0.78; font-size: 0.9rem; }
+    .fpl-skeleton-bar {
+        height: 18px; border-radius: 8px; margin: 8px 0;
+        background: linear-gradient(90deg, rgba(127,127,127,0.12) 25%, rgba(127,127,127,0.28) 50%, rgba(127,127,127,0.12) 75%);
+        background-size: 200% 100%;
+        animation: fpl-skeleton-shimmer 1.4s linear infinite;
+    }
+    @keyframes fpl-skeleton-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+    .fpl-section-tag {
+        display: inline-block; border-radius: 999px; padding: 3px 12px;
+        font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
+        margin-bottom: 6px; color: white;
+    }
+    .fpl-tag-backtest { background: var(--fpl-violet); }
+    .fpl-tag-walkforward { background: #b58900; }
+    .fpl-tag-live { background: var(--fpl-green); }
+    .fpl-footer {
+        margin-top: 26px; padding-top: 14px; border-top: 1px solid rgba(127,127,127,0.25);
+        font-size: 0.82rem; opacity: 0.85; display: flex; flex-wrap: wrap; gap: 6px 18px;
+    }
+    .fpl-footer a { font-weight: 700; }
+    @media (max-width: 640px) {
+        .stButton > button, .stTabs [data-baseweb="tab"] { min-height: 44px; }
+        section[data-testid="stSidebar"] { max-width: 78vw !important; }
+        section[data-testid="stSidebar"] > div { width: 78vw !important; max-width: 78vw !important; }
+        .fpl-proof-chip, .fpl-fresh-badge { font-size: 0.78rem; padding: 9px 12px; }
     }
 </style>
 """, unsafe_allow_html=True)
@@ -3734,6 +3826,104 @@ def load_scorecard():
             return json.load(f)
     except Exception:
         return None
+
+
+def _age_label(updated_at) -> str:
+    """Compact 'updated Xs/m/h ago' label for the freshness badge."""
+    try:
+        now = datetime.now(timezone.utc)
+        delta = now - updated_at
+        seconds = max(0, int(delta.total_seconds()))
+    except Exception:
+        return "updated recently"
+    if seconds < 60:
+        return f"updated {seconds}s ago"
+    if seconds < 3600:
+        return f"updated {seconds // 60}m ago"
+    if seconds < 86400:
+        return f"updated {seconds // 3600}h ago"
+    return f"updated {seconds // 86400}d ago"
+
+
+def render_freshness_badge() -> None:
+    """Small freshness chip: green when the primary data is live, amber when
+    it is serving the local fallback (stale upstream). Reuses
+    data_source_status() -- the same source render_data_status() reports."""
+    statuses = data_source_status()
+    status = statuses.get("bootstrap") or statuses.get("fixtures") or {}
+    if not status:
+        return
+    is_stale = "fallback" in str(status.get("source", "")).lower()
+    label = _age_label(status.get("updated_at"))
+    cls = "fpl-fresh-badge is-stale" if is_stale else "fpl-fresh-badge"
+    state = "fallback data" if is_stale else "live data"
+    st.markdown(
+        f'<span class="{cls}"><span class="fpl-fresh-dot"></span>{label} · {state}</span>',
+        unsafe_allow_html=True,
+    )
+
+
+def render_proof_strip() -> None:
+    """Hero proof strip (Muse #18): the model's real track record from the
+    committed scorecard -- walk-forward vs naive, backtest vs naive, live
+    progress -- plus the freshness badge. Every number comes from
+    data/scorecard/scorecard.json; nothing is hard-coded."""
+    card = load_scorecard() or {}
+    chips = []
+    wf = card.get("walk_forward") or {}
+    pooled = wf.get("pooled") or {}
+    if pooled.get("model_mae") is not None:
+        chips.append(
+            f'<span class="fpl-proof-label">Walk-forward</span>'
+            f'MAE {pooled["model_mae"]:.3f} vs naive {pooled.get("naive_mae", 0):.3f} '
+            f'(n={int(pooled.get("n", 0)):,})'
+        )
+    backtest = card.get("backtest") or {}
+    if backtest.get("model_mae") is not None:
+        chips.append(
+            f'<span class="fpl-proof-label">Backtest</span>'
+            f'MAE {backtest["model_mae"]:.3f} vs naive {backtest.get("naive_mae", 0):.3f}'
+        )
+    live = card.get("live") or {}
+    pending = live.get("pending_snapshot_gws") or []
+    chips.append(
+        f'<span class="fpl-proof-label">Live</span>'
+        f'{live.get("scored_gws", 0)} GWs scored · {len(pending)} pending'
+    )
+    chips_html = "".join(f'<span class="fpl-proof-chip">{c}</span>' for c in chips)
+    st.markdown(f'<div class="fpl-proof-strip">{chips_html}</div>', unsafe_allow_html=True)
+    render_freshness_badge()
+
+
+def render_empty_state(title: str, hint: str = "") -> None:
+    """Friendly empty state (Muse #18) instead of a bare info/spinner."""
+    hint_html = f'<div class="fpl-empty-hint">{hint}</div>' if hint else ""
+    st.markdown(
+        f'<div class="fpl-empty-state"><div class="fpl-empty-title">{title}</div>{hint_html}</div>',
+        unsafe_allow_html=True,
+    )
+
+
+def render_skeleton(rows: int = 3, label: str = "Loading…") -> None:
+    """Loading skeleton bars (Muse #18) shown while heavy data resolves.
+    Pure CSS shimmer; disabled under prefers-reduced-motion."""
+    st.caption(label)
+    for _ in range(max(1, int(rows))):
+        st.markdown('<div class="fpl-skeleton-bar"></div>', unsafe_allow_html=True)
+
+
+def render_footer() -> None:
+    """Shared footer (Muse #18): project + review links. URLs are the
+    repo remote and the AI Lounge link already published in README.md --
+    no invented links."""
+    st.markdown(
+        '<div class="fpl-footer">'
+        '<span><a href="https://github.com/lucifer0096/FPL-Analytics" target="_blank" rel="noopener">GitHub — FPL-Analytics</a></span>'
+        '<span><a href="https://ai.lounge.ai" target="_blank" rel="noopener">AI Lounge</a></span>'
+        "<span>Data: FPL API via the project collector · Model numbers from the committed scorecard</span>"
+        '</div>',
+        unsafe_allow_html=True,
+    )
 
 
 @st.cache_data(ttl=3600, show_spinner=False)

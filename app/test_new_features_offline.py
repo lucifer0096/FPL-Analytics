@@ -375,4 +375,9 @@ def test_scorecard_page_renders_offline_with_backtest_and_live_separation():
     assert "Honesty rules" in headers
     markdown = " ".join(m.value for m in at.markdown)
     assert "never overwritten or retro-fitted" in markdown
-    assert any("No live snapshots have been scored yet" in i.value for i in at.info)
+    # Friendly empty state (Muse #18) replaces the old bare st.info.
+    assert "No live snapshots scored yet" in markdown
+    assert "fpl-empty-state" in markdown
+    # Walk-forward section + trend chart (Muse #18) render alongside it.
+    assert "Walk-forward evaluation" in headers
+    assert "Walk-forward per-gameweek MAE trend" in markdown

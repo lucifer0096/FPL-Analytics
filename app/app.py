@@ -27,6 +27,7 @@ from shared import (
     ep_next_player_pool, _current_season_label,
     _load_bootstrap, gameweek_fixtures, rotation_risk_flags,
     render_pitch, inject_shared_css, render_sidebar, render_data_status,
+    render_proof_strip, render_footer,
     optimize_transfers, optimize_squad, POSITION_REQUIREMENTS,
 )
 
@@ -50,6 +51,7 @@ transfer and chip advice for your actual team, not just an optimizer demo. See t
 """, unsafe_allow_html=True)
 
 render_data_status()
+render_proof_strip()
 
 
 def _render_next_gameweek_anchor() -> None:
@@ -1481,3 +1483,5 @@ def _render_fixtures_tab():
 
 with tab_fixtures:
     _render_fixtures_tab()
+
+render_footer()

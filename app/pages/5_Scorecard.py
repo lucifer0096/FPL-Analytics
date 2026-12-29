@@ -14,7 +14,37 @@ import streamlit as st
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from shared import inject_shared_css, load_scorecard, render_sidebar
+from shared import (
+    inject_shared_css,
+    load_scorecard,
+    render_empty_state,
+    render_footer,
+    render_sidebar,
+)
+
+
+def _section_tag(css_class: str, label: str) -> None:
+    st.markdown(f'<span class="fpl-section-tag {css_class}">{label}</span>', unsafe_allow_html=True)
+
+
+def _mae_trend_chart(rows, title: str) -> None:
+    """Per-GW MAE trend (model vs naive lines) with a text summary caption
+    serving as the chart's alt-text (Muse #18 accessibility)."""
+    if not rows:
+        return
+    frame = pd.DataFrame([
+        {"GW": r["gw"], "Model MAE": r.get("model_mae"), "Naive MAE": r.get("naive_mae")}
+        for r in rows
+    ]).sort_values("GW")
+    st.markdown(f"**{title}**")
+    st.line_chart(frame.set_index("GW")[["Model MAE", "Naive MAE"]], width="stretch")
+    first, last = frame.iloc[0], frame.iloc[-1]
+    st.caption(
+        f"Chart summary: model MAE from {first['Model MAE']} (GW{int(first['GW'])}) "
+        f"to {last['Model MAE']} (GW{int(last['GW'])}); "
+        f"naive MAE from {first['Naive MAE']} to {last['Naive MAE']} over the same gameweeks. "
+        "Lower is better."
+    )
 
 
 st.set_page_config(
@@ -48,6 +78,7 @@ else:
     live = card.get("live") or {}
     season = card.get("season", "current season")
 
+    _section_tag("fpl-tag-backtest", "Backtest")
     st.subheader("Backtest — 2025-26 validation split (not live)")
     st.caption(
         "These are the chronological validation figures from models/metrics.json "
@@ -63,6 +94,7 @@ else:
         st.warning(backtest["caveat"])
 
     st.divider()
+    _section_tag("fpl-tag-live", "Live")
     st.subheader(f"Live track record — {season} (pre-deadline snapshots only)")
     st.caption(live.get("note", "Live rows come only from immutable pre-deadline snapshots."))
 
@@ -90,11 +122,11 @@ else:
     )
 
     if not per_gw:
-        st.info(
-            "No live snapshots have been scored yet. The scheduled collector captures one "
-            "immutable prediction snapshot before each upcoming deadline and scores it once "
-            "that gameweek's ledger result is committed — earlier gameweeks are deliberately "
-            "not backfilled or retro-fitted."
+        render_empty_state(
+            "No live snapshots scored yet",
+            "The scheduled collector captures one immutable prediction snapshot before each "
+            "upcoming deadline and scores it once that gameweek's ledger result is committed "
+            "— earlier gameweeks are deliberately not backfilled or retro-fitted.",
         )
         if pending:
             st.caption(
@@ -116,6 +148,7 @@ else:
             r4.metric("FPL xP MAE", f"{rolling['fpl_xp_mae']:.3f}" if rolling.get("fpl_xp_mae") is not None else "—",
                       help=f"n = {rolling.get('fpl_xp_n', 0):,}")
 
+        _mae_trend_chart(per_gw, "Live per-gameweek MAE trend")
         st.subheader("Per-gameweek live results")
         table = pd.DataFrame([
             {
@@ -138,6 +171,7 @@ else:
             )
 
     st.divider()
+    _section_tag("fpl-tag-walkforward", "Walk-forward")
     st.subheader("Walk-forward evaluation — 2026-27 GWs 1-16 (evaluation only, not live)")
     st.caption(
         "Models retrained per target gameweek on data known before that gameweek "
@@ -147,6 +181,7 @@ else:
     wf = card.get("walk_forward") or {}
     if wf:
         if wf.get("gameweeks"):
+            _mae_trend_chart(wf["gameweeks"], "Walk-forward per-gameweek MAE trend (GW1–16)")
             wf_table = pd.DataFrame([
                 {
                     "GW": row["gw"],
@@ -173,3 +208,4 @@ else:
     for rule in card.get("honesty_rules") or []:
         st.markdown(f"- {rule}")
     st.caption(f"Scorecard generated at {card.get('generated_at', 'unknown time')}.")
+    render_footer()
