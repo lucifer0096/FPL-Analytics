@@ -16,7 +16,6 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from shared import inject_shared_css, load_scorecard, render_sidebar
 
-_REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 st.set_page_config(
     page_title="FPL Analytics — Model Scorecard",
@@ -145,11 +144,8 @@ else:
         "(expanding window), evaluated on that gameweek's rows. Leakage checks confirm "
         "no GW k row's features depend on rows with GW >= k."
     )
-    wf_path = os.path.join(_REPO_ROOT, "data", "scorecard", "walkforward_2026-27.json")
-    if os.path.exists(wf_path):
-        import json as _json
-        with open(wf_path, encoding="utf-8") as f:
-            wf = _json.load(f)
+    wf = card.get("walk_forward") or {}
+    if wf:
         if wf.get("gameweeks"):
             wf_table = pd.DataFrame([
                 {
@@ -170,7 +166,7 @@ else:
         leakage_ok = all(c.get("ok") for c in (wf.get("leakage_checks") or []))
         st.caption(f"Leakage checks passed: {leakage_ok}")
     else:
-        st.info("Walk-forward report not found (data/scorecard/walkforward_2026-27.json).")
+        st.info("Walk-forward report not found in the scorecard (data/scorecard/walkforward_2026-27.json).")
 
     st.divider()
     st.subheader("Honesty rules")

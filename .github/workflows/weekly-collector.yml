@@ -51,6 +51,13 @@ jobs:
       - name: Refresh current bootstrap and fixtures
         run: python src/collector/snapshot.py --bootstrap-only
 
+      - name: Capture next-GW pre-deadline snapshot
+        # Muse #16: capture the next gameweek's pre-deadline predictions
+        # via the leak-free live prediction path and the write-once
+        # scorecard snapshot capture (refuses once the deadline passes,
+        # never overwrites an existing snapshot).
+        run: python src/model/pre_deadline.py
+
       - name: Check whether a new gameweek is ready
         id: check
         run: |
@@ -106,7 +113,6 @@ jobs:
           fi
 
       - name: Commit refreshed dashboard fallback files
-        if: steps.refresh.outputs.changed == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -124,5 +130,6 @@ jobs:
           # because it is a directory that may not exist yet on the very
           # first run.
           [ -d data/gw_ledger ] && git add data/gw_ledger
+          [ -d data/scorecard/snapshots ] && git add data/scorecard/snapshots
           git diff --staged --quiet || git commit -m "Refresh dashboard fallback data [automated]"
           git push

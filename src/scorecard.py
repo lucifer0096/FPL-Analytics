@@ -337,6 +337,20 @@ def write_scorecard_if_changed(payload: dict, path: str = None) -> bool:
     return True
 
 
+def load_walkforward_block(season: str, out_path: str = None) -> dict | None:
+    """Load the walk-forward evaluation report for ``season``
+    (``data/scorecard/walkforward_{season}.json``), if present.
+
+    The walk-forward is an evaluation of the model on the current season's
+    completed gameweeks; it is reported separately from the live
+    pre-deadline snapshot track record."""
+    path = out_path or os.path.join(SCORECARD_DIR, f"walkforward_{season}.json")
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
 def generate_scorecard_for_season(
     season: str,
     snapshots_dir: str = None,
@@ -354,5 +368,8 @@ def generate_scorecard_for_season(
         season, snapshots, actuals, load_backtest_block(metrics_path),
         generated_at=generated_at,
     )
+    walkforward = load_walkforward_block(season)
+    if walkforward is not None:
+        payload["walk_forward"] = walkforward
     changed = write_scorecard_if_changed(payload, out_path or SCORECARD_PATH)
     return payload, changed

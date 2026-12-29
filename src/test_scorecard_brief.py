@@ -228,3 +228,30 @@ def test_brief_handles_missing_model_predictions_honestly():
     assert "## Fixture swings" in md
     assert "## Price risers and fallers" in md
     assert "## Chip timing" in md
+
+
+def test_generate_scorecard_includes_walkforward_block(tmp_path, monkeypatch):
+    import json
+    wf = {
+        "season": "2026-27",
+        "label": "walk_forward",
+        "generated_at": "2026-12-28T23:49:03Z",
+        "honesty_rules": [],
+        "gameweeks": [{"gw": 1, "n": 610, "model_mae": 1.8202, "naive_mae": 1.5705}],
+        "pooled": {"n": 610, "model_mae": 1.8202, "naive_mae": 1.5705},
+        "leakage_checks": [{"gw": 1, "ok": True}],
+    }
+    (tmp_path / "walkforward_2026-27.json").write_text(json.dumps(wf))
+    monkeypatch.setattr(scorecard, "SCORECARD_DIR", str(tmp_path))
+    out = str(tmp_path / "scorecard.json")
+    payload, changed = scorecard.generate_scorecard_for_season(
+        "2026-27", metrics_path=scorecard.METRICS_PATH,
+        out_path=out, generated_at="2026-12-28T23:50:00Z",
+    )
+    assert changed
+    assert payload["walk_forward"]["label"] == "walk_forward"
+    assert payload["walk_forward"]["gameweeks"][0]["gw"] == 1
+    # The walk-forward block is separate from the live block and is never
+    # labelled "live".
+    assert payload["live"]["label"] == "live"
+    assert payload["walk_forward"]["label"] == "walk_forward"

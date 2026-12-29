@@ -9,7 +9,7 @@
     "season": "2025-26",
     "source": "models/metrics.json chronological validation split"
   },
-  "generated_at": "2026-12-28T23:49:52Z",
+  "generated_at": "2026-12-29T00:07:38Z",
   "honesty_rules": [
     "Live predictions are captured before the gameweek deadline and are never overwritten or retro-fitted.",
     "Backtest numbers come from the 2025-26 chronological validation split and are labelled separately from live results.",
@@ -43,5 +43,218 @@
       "naive_n": 0
     }
   },
-  "season": "2026-27"
+  "season": "2026-27",
+  "walk_forward": {
+    "gameweeks": [
+      {
+        "gw": 1,
+        "model_mae": 1.8202,
+        "model_rmse": 2.7594,
+        "n": 610,
+        "naive_mae": 1.5705,
+        "naive_rmse": 3.1788
+      },
+      {
+        "gw": 2,
+        "model_mae": 1.2207,
+        "model_rmse": 2.1361,
+        "n": 626,
+        "naive_mae": 1.4153,
+        "naive_rmse": 2.9147
+      },
+      {
+        "gw": 3,
+        "model_mae": 1.115,
+        "model_rmse": 1.9298,
+        "n": 654,
+        "naive_mae": 1.2852,
+        "naive_rmse": 2.432
+      },
+      {
+        "gw": 4,
+        "model_mae": 1.2153,
+        "model_rmse": 2.2212,
+        "n": 659,
+        "naive_mae": 1.2666,
+        "naive_rmse": 2.3323
+      },
+      {
+        "gw": 5,
+        "model_mae": 1.1152,
+        "model_rmse": 2.1156,
+        "n": 667,
+        "naive_mae": 1.2241,
+        "naive_rmse": 2.3285
+      },
+      {
+        "gw": 6,
+        "model_mae": 1.1107,
+        "model_rmse": 2.0551,
+        "n": 667,
+        "naive_mae": 1.2311,
+        "naive_rmse": 2.2556
+      },
+      {
+        "gw": 7,
+        "model_mae": 1.1158,
+        "model_rmse": 1.9889,
+        "n": 668,
+        "naive_mae": 1.2283,
+        "naive_rmse": 2.1934
+      },
+      {
+        "gw": 8,
+        "model_mae": 1.1752,
+        "model_rmse": 2.1059,
+        "n": 669,
+        "naive_mae": 1.2822,
+        "naive_rmse": 2.3178
+      },
+      {
+        "gw": 9,
+        "model_mae": 1.0287,
+        "model_rmse": 1.8438,
+        "n": 670,
+        "naive_mae": 1.0837,
+        "naive_rmse": 1.9463
+      },
+      {
+        "gw": 10,
+        "model_mae": 1.0761,
+        "model_rmse": 1.9948,
+        "n": 672,
+        "naive_mae": 1.1468,
+        "naive_rmse": 2.1312
+      },
+      {
+        "gw": 11,
+        "model_mae": 1.1939,
+        "model_rmse": 2.2223,
+        "n": 674,
+        "naive_mae": 1.2331,
+        "naive_rmse": 2.3516
+      },
+      {
+        "gw": 12,
+        "model_mae": 1.1036,
+        "model_rmse": 2.1234,
+        "n": 675,
+        "naive_mae": 1.1671,
+        "naive_rmse": 2.2798
+      },
+      {
+        "gw": 13,
+        "model_mae": 1.0116,
+        "model_rmse": 1.8373,
+        "n": 677,
+        "naive_mae": 1.156,
+        "naive_rmse": 2.1192
+      },
+      {
+        "gw": 14,
+        "model_mae": 1.1496,
+        "model_rmse": 2.1418,
+        "n": 679,
+        "naive_mae": 1.1773,
+        "naive_rmse": 2.238
+      },
+      {
+        "gw": 15,
+        "model_mae": 1.2079,
+        "model_rmse": 2.2605,
+        "n": 683,
+        "naive_mae": 1.205,
+        "naive_rmse": 2.2579
+      },
+      {
+        "gw": 16,
+        "model_mae": 1.1008,
+        "model_rmse": 2.0961,
+        "n": 686,
+        "naive_mae": 1.1318,
+        "naive_rmse": 2.1817
+      }
+    ],
+    "generated_at": "2026-12-28T23:49:03Z",
+    "honesty_rules": [
+      "Walk-forward models are retrained per target gameweek on data known before that gameweek; no gameweek row is used to train.",
+      "A GW k row's feature values are computed without any row with GW >= k (leakage check).",
+      "Walk-forward numbers are evaluation results, never live pre-deadline snapshot numbers."
+    ],
+    "label": "walk_forward",
+    "leakage_checks": [
+      {
+        "gw": 1,
+        "ok": true
+      },
+      {
+        "gw": 2,
+        "ok": true
+      },
+      {
+        "gw": 3,
+        "ok": true
+      },
+      {
+        "gw": 4,
+        "ok": true
+      },
+      {
+        "gw": 5,
+        "ok": true
+      },
+      {
+        "gw": 6,
+        "ok": true
+      },
+      {
+        "gw": 7,
+        "ok": true
+      },
+      {
+        "gw": 8,
+        "ok": true
+      },
+      {
+        "gw": 9,
+        "ok": true
+      },
+      {
+        "gw": 10,
+        "ok": true
+      },
+      {
+        "gw": 11,
+        "ok": true
+      },
+      {
+        "gw": 12,
+        "ok": true
+      },
+      {
+        "gw": 13,
+        "ok": true
+      },
+      {
+        "gw": 14,
+        "ok": true
+      },
+      {
+        "gw": 15,
+        "ok": true
+      },
+      {
+        "gw": 16,
+        "ok": true
+      }
+    ],
+    "pooled": {
+      "model_mae": 1.1685,
+      "model_rmse": 2.1206,
+      "n": 10636,
+      "naive_mae": 1.2347,
+      "naive_rmse": 2.3506
+    },
+    "season": "2026-27"
+  }
 }
