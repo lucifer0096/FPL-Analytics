@@ -83,6 +83,26 @@ def price_band_codes(df: pd.DataFrame) -> pd.Series:
     return s.map(mapping)
 
 
+def recency_weighted_avg_last(df: pd.DataFrame, window: int = 5, decay: float = 0.5) -> pd.Series:
+    """Per-row recency-weighted average of the player's past total_points
+    over the last `window` gameweeks (decay weights; the most recent past
+    gameweek counts fully, older ones decay). Only uses each player's own
+    lagged total_points."""
+    out = pd.Series(np.nan, index=df.index)
+    for _, g in df.groupby("player_code", sort=False):
+        g = g.sort_values(["season", "GW"], kind="stable")
+        vals = g["total_points"].to_numpy(dtype=float)
+        idx = g.index.to_numpy()
+        for t in range(len(vals)):
+            lo = max(0, t - window)
+            past = vals[lo:t]
+            if len(past) == 0:
+                continue
+            w = decay ** np.arange(len(past) - 1, -1, -1)
+            out.iloc[idx[t]] = float(np.sum(past * w) / np.sum(w))
+    return out
+
+
 def naive_baseline(val_df: pd.DataFrame) -> np.ndarray:
     return val_df["total_points_avg_last_5"].fillna(0).clip(lower=0).to_numpy(dtype=float)
 
@@ -146,6 +166,16 @@ def run_experiments(base_dir: str = None) -> dict:
     X_train_pb = build_X(train_df, extra_cols=["price_band"]).copy()
     X_train_pb["price_band"] = price_band_codes(train_df)
     experiments.append(evaluate_variant("market_signals", X_train_pb, y_train, X_val_pb, y_val, played, naive))
+
+    # Variant: recency weighting -- replace the equal-weight 5-game
+    # total_points average with a decay-weighted one (same window).
+    df_all = pd.concat([train_df, val_df])
+    rec_avg = recency_weighted_avg_last(df_all, window=5, decay=0.5)
+    X_train_rw = build_X(train_df, extra_cols=["total_points_avg_last_5_recency"])
+    X_train_rw["total_points_avg_last_5_recency"] = rec_avg.reindex(train_df.index)
+    X_val_rw = build_X(val_df, extra_cols=["total_points_avg_last_5_recency"])
+    X_val_rw["total_points_avg_last_5_recency"] = rec_avg.reindex(val_df.index)
+    experiments.append(evaluate_variant("recency_weighted", X_train_rw, y_train, X_val_rw, y_val, played, naive))
 
     # Seed ensembling: blend the single-stage model with the two-stage
     # (P(plays) x E[points|plays]) predictions. Weights over the two.

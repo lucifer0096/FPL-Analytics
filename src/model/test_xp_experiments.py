@@ -53,3 +53,20 @@ def test_naive_baseline():
     assert naive.tolist()[1] == 0.0
     assert naive.tolist()[2] == 3.0
     assert naive.tolist()[3] == 0.0  # clipped at 0
+
+
+def test_recency_weighted_avg_last_uses_lagged_values_only():
+    df = pd.DataFrame({
+        "player_code": ["a", "a", "a", "a", "a", "a"],
+        "season": ["2025-26"] * 6,
+        "GW": [1, 2, 3, 4, 5, 6],
+        "total_points": [1.0, 2.0, 4.0, 8.0, 16.0, 32.0],
+    })
+    out = xe.recency_weighted_avg_last(df, window=5, decay=0.5)
+    # Row for GW2 sees only GW1 -> 1.0
+    assert np.isclose(out.iloc[1], 1.0)
+    # Row for GW6 sees GW1..GW5 -> decay-weighted mean of [1,2,4,8,16]
+    vals = [1.0, 2.0, 4.0, 8.0, 16.0]
+    w = [0.5 ** i for i in range(len(vals) - 1, -1, -1)]
+    expected = float(np.sum(np.array(vals) * np.array(w)) / np.sum(w))
+    assert np.isclose(out.iloc[5], expected)
