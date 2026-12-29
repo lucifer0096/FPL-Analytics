@@ -16,6 +16,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from shared import inject_shared_css, load_scorecard, render_sidebar
 
+_REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+
 st.set_page_config(
     page_title="FPL Analytics — Model Scorecard",
     page_icon="🧾",
@@ -95,6 +97,11 @@ else:
             "that gameweek's ledger result is committed — earlier gameweeks are deliberately "
             "not backfilled or retro-fitted."
         )
+        if pending:
+            st.caption(
+                "Pre-deadline snapshots captured but awaiting a completed ledger result: "
+                + ", ".join(f"GW{g}" for g in pending)
+            )
     else:
         st.subheader(f"Rolling MAE — most recent {live.get('rolling_window', 5)} scored gameweeks")
         rolling_gws = rolling.get("gws") or []
@@ -130,6 +137,40 @@ else:
                 "Snapshots awaiting a completed ledger result: "
                 + ", ".join(f"GW{g}" for g in pending)
             )
+
+    st.divider()
+    st.subheader("Walk-forward evaluation — 2026-27 GWs 1-16 (evaluation only, not live)")
+    st.caption(
+        "Models retrained per target gameweek on data known before that gameweek "
+        "(expanding window), evaluated on that gameweek's rows. Leakage checks confirm "
+        "no GW k row's features depend on rows with GW >= k."
+    )
+    wf_path = os.path.join(_REPO_ROOT, "data", "scorecard", "walkforward_2026-27.json")
+    if os.path.exists(wf_path):
+        import json as _json
+        with open(wf_path, encoding="utf-8") as f:
+            wf = _json.load(f)
+        if wf.get("gameweeks"):
+            wf_table = pd.DataFrame([
+                {
+                    "GW": row["gw"],
+                    "n": row["n"],
+                    "Model MAE": row["model_mae"],
+                    "Naive MAE": row["naive_mae"],
+                }
+                for row in wf["gameweeks"]
+            ])
+            st.dataframe(wf_table, width="stretch", hide_index=True)
+            if wf.get("pooled"):
+                st.caption(
+                    f"Pooled (row-level) over {wf['pooled'].get('n', 0):,} matched "
+                    f"player-gameweeks: model MAE {wf['pooled'].get('model_mae')} "
+                    f"vs naive MAE {wf['pooled'].get('naive_mae')}."
+                )
+        leakage_ok = all(c.get("ok") for c in (wf.get("leakage_checks") or []))
+        st.caption(f"Leakage checks passed: {leakage_ok}")
+    else:
+        st.info("Walk-forward report not found (data/scorecard/walkforward_2026-27.json).")
 
     st.divider()
     st.subheader("Honesty rules")

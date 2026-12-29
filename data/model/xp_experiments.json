@@ -1,0 +1,147 @@
+{
+  "data_blocked": [
+    {
+      "id": "xG_xA_features",
+      "reason": "xG/xA are only present from 2022-23 onward in the feature table; earlier seasons are NaN, so a full-history model cannot use them without imputation."
+    },
+    {
+      "id": "set_piece_taker_flags",
+      "reason": "No source in the committed data provides set-piece taker flags."
+    },
+    {
+      "id": "elo_features",
+      "reason": "Team Elo is not derivable from the committed fixtures/rows."
+    }
+  ],
+  "error_decomposition": {
+    "by_minutes_bucket": {
+      "0": {
+        "model_mae": 0.3081,
+        "n": 18075,
+        "played_model_mae": 1.6131
+      },
+      "1-59": {
+        "model_mae": 1.4921,
+        "n": 3653,
+        "played_model_mae": 1.5628
+      },
+      "60+": {
+        "model_mae": 2.2176,
+        "n": 7799,
+        "played_model_mae": 2.1911
+      },
+      "unknown": {
+        "model_mae": 1.0636,
+        "n": 230,
+        "played_model_mae": 2.1862
+      }
+    },
+    "by_position": {
+      "DEF": {
+        "model_mae": 1.0978,
+        "n": 9733,
+        "played_model_mae": 2.1662
+      },
+      "FWD": {
+        "model_mae": 1.042,
+        "n": 3287,
+        "played_model_mae": 1.9574
+      },
+      "GK": {
+        "model_mae": 0.6018,
+        "n": 3427,
+        "played_model_mae": 2.128
+      },
+      "MID": {
+        "model_mae": 0.9306,
+        "n": 13310,
+        "played_model_mae": 1.7896
+      }
+    },
+    "by_price_band": {
+      "budget": {
+        "model_mae": 0.4961,
+        "n": 14767,
+        "played_model_mae": 1.8667
+      },
+      "low-mid": {
+        "model_mae": 1.1779,
+        "n": 10003,
+        "played_model_mae": 1.819
+      },
+      "mid": {
+        "model_mae": 1.6889,
+        "n": 3108,
+        "played_model_mae": 2.0489
+      },
+      "mid-high": {
+        "model_mae": 2.0466,
+        "n": 1349,
+        "played_model_mae": 2.3732
+      },
+      "premium": {
+        "model_mae": 2.7169,
+        "n": 530,
+        "played_model_mae": 3.0544
+      }
+    }
+  },
+  "experiments": [
+    {
+      "id": "baseline",
+      "model_mae": 0.9597,
+      "n": 29757,
+      "naive_mae": 1.0518,
+      "played_model_mae": 1.9625,
+      "played_naive_mae": 2.2173
+    },
+    {
+      "id": "minutes_bucket",
+      "model_mae": 0.9597,
+      "n": 29757,
+      "naive_mae": 1.0518,
+      "played_model_mae": 1.9625,
+      "played_naive_mae": 2.2173
+    },
+    {
+      "id": "market_signals",
+      "model_mae": 0.96,
+      "n": 29757,
+      "naive_mae": 1.0518,
+      "played_model_mae": 1.9608,
+      "played_naive_mae": 2.2173
+    },
+    {
+      "id": "ensemble_alpha_1.0",
+      "model_mae": 0.9597,
+      "n": 29757,
+      "naive_mae": 1.0518,
+      "played_model_mae": 1.9625,
+      "played_naive_mae": 2.2173
+    },
+    {
+      "id": "ensemble_alpha_0.5",
+      "model_mae": 0.959,
+      "n": 29757,
+      "naive_mae": 1.0518,
+      "played_model_mae": 1.9594,
+      "played_naive_mae": 2.2173
+    },
+    {
+      "id": "ensemble_alpha_0.0",
+      "model_mae": 0.9596,
+      "n": 29757,
+      "naive_mae": 1.0518,
+      "played_model_mae": 1.9597,
+      "played_naive_mae": 2.2173
+    }
+  ],
+  "generated_at": "2026-12-29T00:01:43Z",
+  "label": "xp_experiments",
+  "season": "2025-26",
+  "validation": {
+    "train_rows": 223821,
+    "val_played_rows": 11498,
+    "val_rows": 29757
+  }
+}

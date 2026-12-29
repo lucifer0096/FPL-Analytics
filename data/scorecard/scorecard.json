@@ -9,7 +9,7 @@
     "season": "2025-26",
     "source": "models/metrics.json chronological validation split"
   },
-  "generated_at": "2026-12-27T06:25:51Z",
+  "generated_at": "2026-12-28T23:49:52Z",
   "honesty_rules": [
     "Live predictions are captured before the gameweek deadline and are never overwritten or retro-fitted.",
     "Backtest numbers come from the 2025-26 chronological validation split and are labelled separately from live results.",
@@ -19,8 +19,10 @@
   ],
   "live": {
     "label": "live",
-    "note": "Live rows exist only for gameweeks with an immutable pre-deadline snapshot and a completed ledger result. No live snapshots scored yet.",
-    "pending_snapshot_gws": [],
+    "note": "Live rows exist only for gameweeks with an immutable pre-deadline snapshot and a completed ledger result.",
+    "pending_snapshot_gws": [
+      18
+    ],
     "per_gameweek": [],
     "rolling": {
       "fpl_xp_mae": null,

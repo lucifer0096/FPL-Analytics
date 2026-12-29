@@ -313,7 +313,7 @@ def build_scorecard(
             "rolling_window": rolling_window,
             "note": (
                 "Live rows exist only for gameweeks with an immutable pre-deadline snapshot "
-                "and a completed ledger result. No live snapshots scored yet."
+                "and a completed ledger result."
                 if not scored else
                 "Live rows come only from immutable pre-deadline snapshots."
             ),

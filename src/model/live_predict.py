@@ -256,7 +256,7 @@ def build_target_features(
         if col not in combined.columns:
             combined[col] = np.nan
 
-    featured = build_feature_table(combined, live_fixtures=fixtures_df)
+    featured = build_feature_table(combined)
     target = featured[featured["_is_target"]].copy()
     if target.empty:
         return target
