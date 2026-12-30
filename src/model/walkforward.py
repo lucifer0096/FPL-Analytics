@@ -77,6 +77,14 @@ def load_inputs(base_dir: str = None):
         bootstrap = json.load(f)
     season = "2026-27"
     fx_path = os.path.join(base_dir, "data", "raw", season, "fixtures.csv")
+    if not os.path.exists(fx_path):
+        # data/raw/ is gitignored (it also holds personal entry history), so a
+        # fresh clone / CI has no raw fixtures.csv. data/dashboard_fixtures.csv
+        # is the committed stable copy of that same file (identical schema),
+        # deliberately decoupled from data/raw/ for exactly this case -- see
+        # .gitignore. Locally, when the raw file exists, it is still preferred
+        # and behaviour/numbers are unchanged.
+        fx_path = os.path.join(base_dir, "data", "dashboard_fixtures.csv")
     fixtures_df = pd.read_csv(fx_path)
     live_raw = live_predict.load_ledger_frame(season, bootstrap, fixtures_df)
     if live_raw is None or live_raw.empty:
