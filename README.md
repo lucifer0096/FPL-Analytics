@@ -144,6 +144,33 @@ Rolling form, availability, team form, fixture difficulty and new-player-baselin
 
 LightGBM on a rolling chronological split (2025-26 validation, 2026-27 untouched as the final holdout), single- vs two-stage architectures, leak-free baselines. Current result: **MAE 0.960 vs 1.052 for the naive baseline, against FPL's own xP at 1.070** — the remaining gap is a data problem, not a modeling one: **[docs/MODELING.md](docs/MODELING.md#model-training)**. Every model variant since — hypothesis, protocol, result, ship/no-ship decision, pre-registered before running — is recorded in the **[experiment log](docs/EXPERIMENT_LOG.md)**.
 
+Every evaluation output is labelled and never conflated: the 2025-26 chronological
+backtest, the 2026-27 GW1-16 walk-forward, the walk-forward conformal
+calibration (GW1-16, target 80% coverage verified within ±3 points), and live
+calibration/drift on auto-scored GW18+ snapshots. See
+[TrialGate External Evaluation](#trialgate-external-evaluation) below and the
+[Model Scorecard](#dashboard) dashboard.
+
+## TrialGate External Evaluation
+
+Independent reproduction by [Dev Garg's TrialGate framework](https://github.com/gargdev07/trialgate),
+which rebuilt the walk-forward GW1-16 evaluation row-for-row from the
+committed export [data/exports/trialgate/trialgate_export.csv](data/exports/trialgate/trialgate_export.csv)
+— all 16 per-Gameweek figures match:
+
+- Pooled MAE: model 1.1685 vs naive 1.2347 (n=10,636).
+- Participation subgroup finding: played (n=4,936) model 1.9756 vs naive
+  2.2756 (model better); did-not-play (n=5,700) model 0.4702 vs naive
+  0.3341 (model worse).
+
+Two exports are committed: the single-stage
+[trialgate_export.csv](data/exports/trialgate/trialgate_export.csv) and the
+two-stage [trialgate_export_two_stage.csv](data/exports/trialgate/trialgate_export_two_stage.csv)
+(two-stage no-ship, see the experiment log).
+
+All per-variant hypotheses, protocols and ship/no-ship decisions are recorded
+in the [experiment log](docs/EXPERIMENT_LOG.md).
+
 ## Squad Optimizer
 
 FPL's real rules (verified against the live API, not assumed), the PuLP squad builder, the per-transfer-gated transfer optimizer, and the chip advisor — each verified against real data: **[docs/MODELING.md](docs/MODELING.md#squad-optimizer)**.
@@ -154,10 +181,10 @@ Multi-page Streamlit app — **`streamlit run app/app.py`**, or open the **[live
 
 - **Home (live, current season)** — 8 tabs: My Squad (your real picks + live points), Transfers (gated optimizer, real free-transfer tracking, injury flags, differentials), Chip Advisor (real chip availability), League Tracker (real private-league standings), Price Changes (risers/fallers + tonight's projections), PL Table, Season Insights (incl. an xG "due a goal" table — expected vs actual returns), Fixtures & Results (incl. blank & double gameweek detection). Every number is live-first from FPL's API with a 60s cache, falling back to the committed files only if the API is unreachable.
 - **Historical & Model** — completed-season insights, Team of the Season, Model Performance (live from `models/metrics.json`), Past Seasons (live from the collector's saved history).
-- **Team Lookup** — enter any public FPL team ID to load that manager's real squad with model xP, a recommended captain/bench order, and transfer suggestions from the existing optimizer. Read-only via the public FPL API; the team ID stays only in the browser session (nothing is written to disk).
+- **Team Lookup** — enter any public FPL team ID to load that manager's real squad with model xP (with an 80% xP interval from the walk-forward conformal calibration shown alongside the point estimate), a recommended captain/bench order, and transfer suggestions from the existing optimizer. Read-only via the public FPL API; the team ID stays only in the browser session (nothing is written to disk).
 - **Mini-League Rivals** — enter a classic mini-league ID (and optionally your own team ID, or reuse the Team Lookup ID) to see standings, rival squads for the top rivals, effective ownership vs your squad with model xP attached, and rival threat flags. Analysis is computed only over squads actually fetched; large leagues are capped/sampled with an explicit note. Read-only, session-only IDs.
-- **Weekly Brief** — browses the committed per-gameweek brief archive (`data/briefs/{season}/gw{gw}.md`). Each brief is generated from the xP model and collector data (captaincy, fixture swings, price risers/fallers, chip-timing note) and is fully offline from committed files.
-- **Model Scorecard** — public, running track record: per-gameweek and rolling/season-to-date MAE for the model vs the naive baseline vs FPL's own xP. Live rows come only from immutable snapshots captured before each gameweek's deadline and scored against the completed ledger (never retro-fitted); the 2025-26 chronological validation is shown separately as a labelled backtest. A walk-forward evaluation of the 2026-27 season (GW1-16, expanding-window retraining per GW, leakage-checked) is stored in `data/scorecard/walkforward_2026-27.json`, and a pre-deadline snapshot for GW18 has been captured (it stays pending until GW18's ledger result is committed).
+- **Weekly Brief** — browses the committed per-gameweek brief archive (`data/briefs/{season}/gw{gw}.md`). Each brief is generated from the xP model and collector data (captaincy, fixture swings, price risers/fallers, chip-timing note, and an xP 80% interval column from the walk-forward conformal quantiles) and is fully offline from committed files.
+- **Model Scorecard** — public, running track record: per-gameweek and rolling/season-to-date MAE for the model vs the naive baseline vs FPL's own xP. Live rows come only from immutable snapshots captured before each gameweek's deadline and scored against the completed ledger (never retro-fitted); the 2025-26 chronological validation is shown separately as a labelled backtest. A walk-forward evaluation of the 2026-27 season (GW1-16, expanding-window retraining per GW, leakage-checked) is stored in `data/scorecard/walkforward_2026-27.json`, and a pre-deadline snapshot for GW18 has been captured (it stays pending until GW18's ledger result is committed). A walk-forward conformal block (80% intervals, target coverage verified within ±3 points of the 80% target) is embedded in the scorecard, and the live section shows live calibration (pooled mean predicted vs actual over scored snapshots) and drift status; each block is labelled `walk_forward_calibration` or `live`, and backtest, walk-forward and live results are never conflated.
 
 Tab-by-tab/detail notes and design rationale: **[docs/DASHBOARD.md](docs/DASHBOARD.md#dashboard)**.
 
@@ -198,6 +225,7 @@ Open items only — completed work is listed separately below so this section re
 - CI skips pushes touching only `data/**`/`models/**` — the collector commits fallback refreshes to `main` every 30 minutes, and each was queueing a full test run that exercised no code.
 - replaced all 26 deprecated `st.dataframe(..., use_container_width=True)` calls with the documented equivalent `width="stretch"` (also `st.dataframe`'s default), clearing the deprecation warnings every page render emitted on Streamlit ≥1.63.
 - a full FPL-enthusiast UI pass over the Home page, all CSS-only and both-theme/reduced-motion safe — styled deadline decision bar (pulsing LIVE pill while a gameweek runs), transfer proposal cards (OUT → IN with a per-pair xP-delta badge, Free/Hit/Unlimited state chips and next-3 fixture difficulty chips), real +/- deltas on My Squad's headline metrics (GW points vs FPL's real all-managers average; overall-rank places moved), glassy chip-availability cards, a League Tracker **Move since last GW** column (FPL's own `last_rank`, 🥇🥈🥉 medals, your-rank delta), value bars + medals on every Season Insights leaderboard (pure-CSS `Styler.bar`, no new dependency), and "✓ n of yours" pills on Fixtures & Results. The offline AppTest suite pins the proposal cards and fixture pills to real element markup rather than the injected CSS class names, so a silently-omitted widget fails CI instead of passing on a substring match. See Dashboard above.
+- the model-variant backlog from the experiment log is also tracked as GitHub issues: [#20](https://github.com/lucifer0096/FPL-Analytics/issues/20) (two-stage model), [#21](https://github.com/lucifer0096/FPL-Analytics/issues/21) (conformal intervals), [#22](https://github.com/lucifer0096/FPL-Analytics/issues/22) (live calibration + drift monitoring) — each with its pre-registered protocol and ship/no-ship decision in the [experiment log](docs/EXPERIMENT_LOG.md).
 
 ## Credits / Inspiration
 
@@ -205,6 +233,14 @@ Some roadmap items were inspired by a project shared on
 [AI Lounge](https://ai.lounge.ai) (reviewed Dec 2026). Inspiration for
 planned features only — no code was copied.
 
+- [Dev Garg's TrialGate](https://github.com/gargdev07/trialgate) — independent
+  evaluation-integrity framework; independently reproduced the walk-forward
+  GW1-16 figures row-for-row from the committed export, including all 16
+  per-Gameweek figures and the participation subgroup split. Inspiration for
+  the evaluation protocol/export format only.
+- Elio Liberatore — uncertainty-first display feedback; intervals are shown
+  alongside the point estimate in the Team Lookup, squad tables and the
+  Weekly Brief, not buried.
 - [fpl-gameweek-brief](https://ai.lounge.ai/p/an-fpl-brief-built-around-your-own-squad-and-your-mini-dec-14-2026)
   by Suman Reddy — personalized gameweek brief from your team ID, mini-league
   rival-threat flags, and a weekly model scorecard. The team-ID squad view,
