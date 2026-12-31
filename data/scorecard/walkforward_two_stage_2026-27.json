@@ -1,0 +1,210 @@
+{
+  "calibration_deciles": [
+    {
+      "decile": 1,
+      "n": 1063,
+      "observed_play_rate": 0.0075,
+      "predicted_play_rate": 0.0169
+    },
+    {
+      "decile": 2,
+      "n": 1063,
+      "observed_play_rate": 0.0282,
+      "predicted_play_rate": 0.0405
+    },
+    {
+      "decile": 3,
+      "n": 1064,
+      "observed_play_rate": 0.0489,
+      "predicted_play_rate": 0.0556
+    },
+    {
+      "decile": 4,
+      "n": 1063,
+      "observed_play_rate": 0.1505,
+      "predicted_play_rate": 0.164
+    },
+    {
+      "decile": 5,
+      "n": 1065,
+      "observed_play_rate": 0.3549,
+      "predicted_play_rate": 0.3695
+    },
+    {
+      "decile": 6,
+      "n": 1064,
+      "observed_play_rate": 0.5385,
+      "predicted_play_rate": 0.5441
+    },
+    {
+      "decile": 7,
+      "n": 1063,
+      "observed_play_rate": 0.7404,
+      "predicted_play_rate": 0.7127
+    },
+    {
+      "decile": 8,
+      "n": 1063,
+      "observed_play_rate": 0.8664,
+      "predicted_play_rate": 0.847
+    },
+    {
+      "decile": 9,
+      "n": 1064,
+      "observed_play_rate": 0.9398,
+      "predicted_play_rate": 0.9238
+    },
+    {
+      "decile": 10,
+      "n": 1064,
+      "observed_play_rate": 0.9652,
+      "predicted_play_rate": 0.9592
+    }
+  ],
+  "decision_rule": {
+    "meets_rule": true,
+    "rule": "ship candidate only if pooled two-stage MAE < 1.1685 AND played MAE <= 1.9756 + 0.05"
+  },
+  "gameweeks": [
+    {
+      "gw": 1,
+      "model_mae": 1.7168,
+      "n": 610,
+      "naive_mae": 1.5705,
+      "single_mae": 1.8202
+    },
+    {
+      "gw": 2,
+      "model_mae": 1.2444,
+      "n": 626,
+      "naive_mae": 1.4153,
+      "single_mae": 1.2207
+    },
+    {
+      "gw": 3,
+      "model_mae": 1.1456,
+      "n": 654,
+      "naive_mae": 1.2852,
+      "single_mae": 1.115
+    },
+    {
+      "gw": 4,
+      "model_mae": 1.2471,
+      "n": 659,
+      "naive_mae": 1.2666,
+      "single_mae": 1.2153
+    },
+    {
+      "gw": 5,
+      "model_mae": 1.1149,
+      "n": 667,
+      "naive_mae": 1.2241,
+      "single_mae": 1.1152
+    },
+    {
+      "gw": 6,
+      "model_mae": 1.0929,
+      "n": 667,
+      "naive_mae": 1.2311,
+      "single_mae": 1.1107
+    },
+    {
+      "gw": 7,
+      "model_mae": 1.1185,
+      "n": 668,
+      "naive_mae": 1.2283,
+      "single_mae": 1.1158
+    },
+    {
+      "gw": 8,
+      "model_mae": 1.1803,
+      "n": 669,
+      "naive_mae": 1.2822,
+      "single_mae": 1.1752
+    },
+    {
+      "gw": 9,
+      "model_mae": 1.0239,
+      "n": 670,
+      "naive_mae": 1.0837,
+      "single_mae": 1.0287
+    },
+    {
+      "gw": 10,
+      "model_mae": 1.085,
+      "n": 672,
+      "naive_mae": 1.1468,
+      "single_mae": 1.0761
+    },
+    {
+      "gw": 11,
+      "model_mae": 1.1862,
+      "n": 674,
+      "naive_mae": 1.2331,
+      "single_mae": 1.1939
+    },
+    {
+      "gw": 12,
+      "model_mae": 1.0991,
+      "n": 675,
+      "naive_mae": 1.1671,
+      "single_mae": 1.1036
+    },
+    {
+      "gw": 13,
+      "model_mae": 1.0091,
+      "n": 677,
+      "naive_mae": 1.156,
+      "single_mae": 1.0116
+    },
+    {
+      "gw": 14,
+      "model_mae": 1.1557,
+      "n": 679,
+      "naive_mae": 1.1773,
+      "single_mae": 1.1496
+    },
+    {
+      "gw": 15,
+      "model_mae": 1.2007,
+      "n": 683,
+      "naive_mae": 1.205,
+      "single_mae": 1.2079
+    },
+    {
+      "gw": 16,
+      "model_mae": 1.1009,
+      "n": 686,
+      "naive_mae": 1.1318,
+      "single_mae": 1.1008
+    }
+  ],
+  "honesty_rules": [
+    "Two-stage walk-forward uses identical GW1-16 folds/observations as the single-stage W1 evaluation and TrialGate export.",
+    "Walk-forward backtest numbers; never labelled or mixed with live pre-deadline snapshot results."
+  ],
+  "label": "walk_forward_two_stage",
+  "pooled": {
+    "n": 10636,
+    "naive_mae": 1.2347,
+    "single_stage_mae": 1.1685,
+    "single_stage_rmse": 2.1206,
+    "two_stage_mae": 1.1665,
+    "two_stage_rmse": 2.1231
+  },
+  "season": "2026-27",
+  "subgroups": {
+    "did_not_play": {
+      "n": 5700,
+      "naive_mae": 0.3333,
+      "single_stage_mae": 0.4696,
+      "two_stage_mae": 0.4655
+    },
+    "played": {
+      "n": 4936,
+      "naive_mae": 2.2756,
+      "single_stage_mae": 1.9756,
+      "two_stage_mae": 1.9759
+    }
+  }
+}

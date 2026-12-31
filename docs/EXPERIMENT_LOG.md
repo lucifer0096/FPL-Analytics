@@ -104,4 +104,18 @@ Machine-readable results for the #17 experiments live in
   more than 0.05. Otherwise record no-ship with the numbers, whatever they
   are. A two-stage TrialGate-format export will be generated either way for
   independent checking.
-- **Result:** _pending — appended after the #20 run._
+- **Result (appended 31 Dec 2026, after the #20 run):** pooled two-stage
+  MAE **1.1665** vs single-stage 1.1685 (Δ −0.0020, n=10,636); RMSE 2.1231
+  vs 2.1206 (slightly worse). Subgroups: played 1.9759 vs single 1.9756
+  (Δ +0.0003, inside the +0.05 tolerance); did-not-play 0.4655 vs single
+  0.4696 vs naive 0.3333 — the DNP gap the issue targets is essentially
+  unclosed. Per-GW and calibration-by-decile tables in
+  `data/scorecard/walkforward_two_stage_2026-27.json`; two-stage export in
+  `data/exports/trialgate/trialgate_export_two_stage.csv`.
+- **Decision:** **no-ship (keep single-stage in production).** The
+  pre-registered pooled/played conditions were met only by a within-noise
+  margin (−0.0020 pooled MAE, +0.0003 played, RMSE worse) and the target
+  DNP subgroup still loses to naive by ~0.13, so adopting the two-stage as
+  production on this evidence would be overclaiming. Revisit if GW18+
+  live scoring (#22) accumulates stronger evidence either way. This entry
+  is the record; the E5 header above is unchanged.

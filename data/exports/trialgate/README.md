@@ -90,6 +90,32 @@ Regenerating with `python src/model/trialgate_export.py` reproduced these
 figures exactly (pooled and every per-GW MAE), so no difference from the
 committed aggregates needs explaining.
 
+## Two-stage model export (issue #20, 31 Dec 2026)
+
+`trialgate_export_two_stage.csv` — same format, anonymisation and GW1-16
+observations as the original export above, but `prediction` is the
+two-stage model P(plays) × E[points | played], retrained per GW on the
+identical expanding-window folds. The original single-stage export is
+untouched so TrialGate's reproduction of it stays verifiable.
+
+| | Pooled MAE | Played MAE (n=4,936) | Did-not-play MAE (n=5,700) |
+|---|---|---|---|
+| Two-stage | 1.1665 | 1.9759 | 0.4655 |
+| Single-stage (original export) | 1.1685 | 1.9756 | 0.4696* |
+| Naive baseline | 1.2347 | 2.2756 | 0.3333* |
+
+\* Full-precision regeneration; the 4-decimal CSV above gives DNP
+0.4702 / 0.3341 (see caveat on rounding). Two-stage RMSE 2.1231 vs
+single-stage 2.1206 (slightly worse).
+
+**Decision: not adopted in production.** The pooled gain (−0.0020) is
+within noise and the did-not-play gap vs naive (~0.13) is essentially
+unchanged; see `docs/EXPERIMENT_LOG.md` E5 for the pre-registered rule
+and full reasoning. Appearance-probability calibration by decile is in
+`data/scorecard/walkforward_two_stage_2026-27.json`.
+
+Regenerate with `python src/model/trialgate_export_two_stage.py`.
+
 ## Known caveats
 
 - **GW1 model is worse than naive** (1.8202 vs 1.5705): with no current-season
