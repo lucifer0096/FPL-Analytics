@@ -192,6 +192,7 @@ def score_snapshot(snapshot: dict, actuals_by_player: dict[int, float]) -> dict 
     model_abs = []
     naive_abs = []
     fpl_abs = []
+    pairs = []  # (predicted, actual) for live calibration (#22); internal only
     for pred in snapshot.get("predictions", []):
         pid = int(pred["player_id"])
         if pid not in actuals_by_player:
@@ -199,6 +200,7 @@ def score_snapshot(snapshot: dict, actuals_by_player: dict[int, float]) -> dict 
         actual = float(actuals_by_player[pid])
         if pred.get("predicted_points") is not None:
             model_abs.append(abs(float(pred["predicted_points"]) - actual))
+            pairs.append((float(pred["predicted_points"]), actual))
         if pred.get("naive_baseline") is not None:
             naive_abs.append(abs(float(pred["naive_baseline"]) - actual))
         if pred.get("fpl_ep_next") is not None:
@@ -220,6 +222,7 @@ def score_snapshot(snapshot: dict, actuals_by_player: dict[int, float]) -> dict 
         "naive_n": len(naive_abs),
         "fpl_xp_mae": _mae(fpl_abs),
         "fpl_xp_n": len(fpl_abs),
+        "_pairs": pairs,
         "_model_abs_sum": sum(model_abs),
         "_naive_abs_sum": sum(naive_abs),
         "_fpl_abs_sum": sum(fpl_abs),
@@ -269,6 +272,67 @@ def load_backtest_block(metrics_path: str = None) -> dict:
     }
 
 
+# Drift thresholds (#22), documented here and copied into every scorecard
+# payload so the dashboard/README quote the same numbers. Live alerts need
+# at least MIN_SCORED_GWS_FOR_DRIFT scored gameweeks; below that the status
+# is honestly "insufficient_live_data", never a false ok.
+DRIFT_THRESHOLDS = {
+    "min_scored_gws_for_alerts": 2,
+    "rolling_model_must_beat_naive": True,
+    "max_abs_mean_bias_points": 0.5,
+}
+_CALIBRATION_BANDS = [(0.0, 0.5, "0-0.5"), (0.5, 1.5, "0.5-1.5"), (1.5, 3.0, "1.5-3"), (3.0, float("inf"), "3+")]
+
+
+def live_calibration(pairs: list) -> dict:
+    """Pooled live calibration: mean predicted vs actual overall and by
+    predicted-points band. Empty/insufficient data is reported as such."""
+    if not pairs:
+        return {"n": 0, "mean_predicted": None, "mean_actual": None, "mean_bias": None, "bins": []}
+    preds = [p for p, _a in pairs]
+    acts = [a for _p, a in pairs]
+    bins = []
+    for lo_b, hi_b, label in _CALIBRATION_BANDS:
+        idx = [i for i, p in enumerate(preds) if lo_b <= p < hi_b]
+        if idx:
+            bins.append({
+                "band": label,
+                "n": len(idx),
+                "mean_predicted": round(sum(preds[i] for i in idx) / len(idx), 4),
+                "mean_actual": round(sum(acts[i] for i in idx) / len(idx), 4),
+            })
+    mean_pred = sum(preds) / len(preds)
+    mean_act = sum(acts) / len(acts)
+    return {
+        "n": len(pairs),
+        "mean_predicted": round(mean_pred, 4),
+        "mean_actual": round(mean_act, 4),
+        "mean_bias": round(mean_pred - mean_act, 4),
+        "bins": bins,
+    }
+
+
+def live_drift(scored_rows: list, calibration: dict, rolling_summary: dict) -> dict:
+    """Documented drift assessment over scored live gameweeks (#22)."""
+    thresholds = dict(DRIFT_THRESHOLDS)
+    alerts = []
+    if len(scored_rows) < thresholds["min_scored_gws_for_alerts"]:
+        return {"status": "insufficient_live_data", "alerts": alerts, "thresholds": thresholds}
+    if (rolling_summary.get("model_mae") is not None and rolling_summary.get("naive_mae") is not None
+            and rolling_summary["model_mae"] > rolling_summary["naive_mae"]):
+        alerts.append(
+            f"rolling model MAE {rolling_summary['model_mae']} worse than naive {rolling_summary['naive_mae']}"
+        )
+    bias = calibration.get("mean_bias")
+    if bias is not None and abs(bias) > thresholds["max_abs_mean_bias_points"]:
+        alerts.append(f"pooled live mean bias {bias} exceeds +/-{thresholds['max_abs_mean_bias_points']} points")
+    return {
+        "status": "alert" if alerts else "ok",
+        "alerts": alerts,
+        "thresholds": thresholds,
+    }
+
+
 def build_scorecard(
     season: str,
     snapshots: list[dict],
@@ -298,6 +362,11 @@ def build_scorecard(
         rolling_summary["window"] = rolling_window
         rolling_summary["gws"] = [r["gw"] for r in rolling_rows]
 
+    # Live calibration + drift (#22): pooled over scored snapshots only.
+    all_pairs = [pair for row in scored for pair in row.get("_pairs", [])]
+    calibration = live_calibration(all_pairs)
+    drift = live_drift(scored, calibration, rolling_summary)
+
     return {
         "season": season,
         "generated_at": generated_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -310,6 +379,8 @@ def build_scorecard(
             "per_gameweek": public_rows,
             "season_to_date": season_summary,
             "rolling": rolling_summary,
+            "calibration": calibration,
+            "drift": drift,
             "rolling_window": rolling_window,
             "note": (
                 "Live rows exist only for gameweeks with an immutable pre-deadline snapshot "

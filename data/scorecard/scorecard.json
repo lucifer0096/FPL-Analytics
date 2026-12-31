@@ -298,7 +298,7 @@
       "source": "Dev Garg TrialGate subgroup split of data/exports/trialgate/trialgate_export.csv"
     }
   },
-  "generated_at": "2026-12-31T07:33:47Z",
+  "generated_at": "2026-12-31T07:35:41Z",
   "honesty_rules": [
     "Live predictions are captured before the gameweek deadline and are never overwritten or retro-fitted.",
     "Backtest numbers come from the 2025-26 chronological validation split and are labelled separately from live results.",
@@ -307,6 +307,22 @@
     "FPL's own ep_next/xP baseline is recorded as published at snapshot time; the historical source warns its scraped xP may include post-match information, so the backtest comparison carries that caveat."
   ],
   "live": {
+    "calibration": {
+      "bins": [],
+      "mean_actual": null,
+      "mean_bias": null,
+      "mean_predicted": null,
+      "n": 0
+    },
+    "drift": {
+      "alerts": [],
+      "status": "insufficient_live_data",
+      "thresholds": {
+        "max_abs_mean_bias_points": 0.5,
+        "min_scored_gws_for_alerts": 2,
+        "rolling_model_must_beat_naive": true
+      }
+    },
     "label": "live",
     "note": "Live rows exist only for gameweeks with an immutable pre-deadline snapshot and a completed ledger result.",
     "pending_snapshot_gws": [
