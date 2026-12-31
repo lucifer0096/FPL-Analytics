@@ -3816,6 +3816,38 @@ def build_league_analysis(bundle: dict, bootstrap: dict, predictions: pd.DataFra
     }
 
 
+def xp_interval_text(prediction):
+    """Walk-forward-calibrated 80% conformal interval label for a point xP (#21).
+
+    Reads band quantiles from the committed scorecard's conformal block
+    (calibrated on GW1-16 walk-forward residuals; not live-verified).
+    Returns " (80% interval lo-hi)" or "" when unavailable.
+    Band edges mirror src/model/conformal.py PREDICTION_BANDS.
+    """
+    try:
+        pred = float(prediction)
+    except (TypeError, ValueError):
+        return ""
+    card = load_scorecard() or {}
+    bands = ((card.get("conformal") or {}).get("band_quantiles") or {})
+    if not bands:
+        return ""
+    if pred < 0.5:
+        label = "0-0.5"
+    elif pred < 1.5:
+        label = "0.5-1.5"
+    elif pred < 3.0:
+        label = "1.5-3"
+    else:
+        label = "3+"
+    q = bands.get(label)
+    if not q:
+        return ""
+    lo = max(0.0, pred + float(q["q_lo"]))
+    hi = max(0.0, pred + float(q["q_hi"]))
+    return f" (80% interval {lo:.2f}-{hi:.2f})"
+
+
 @st.cache_data(ttl=3600, show_spinner=False)
 def load_scorecard():
     path = os.path.join(PROJECT_DIR, "data", "scorecard", "scorecard.json")

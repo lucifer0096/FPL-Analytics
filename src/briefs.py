@@ -142,7 +142,19 @@ def price_moves(bootstrap: dict, top_n: int = 5) -> dict:
     return {"risers": risers, "fallers": fallers}
 
 
-def captaincy_board(predictions_df: pd.DataFrame, top_n: int = 5) -> list[dict]:
+def _band_label(prediction: float) -> str:
+    # Mirrors src/model/conformal.py PREDICTION_BANDS (duplicated here to keep
+    # briefs dependency-free; keep in sync with conformal.py).
+    if prediction < 0.5:
+        return "0-0.5"
+    if prediction < 1.5:
+        return "0.5-1.5"
+    if prediction < 3.0:
+        return "1.5-3"
+    return "3+"
+
+
+def captaincy_board(predictions_df: pd.DataFrame, top_n: int = 5, band_quantiles: dict | None = None) -> list[dict]:
     if predictions_df is None or predictions_df.empty:
         return []
     if "predicted_points" not in predictions_df.columns:
@@ -155,7 +167,7 @@ def captaincy_board(predictions_df: pd.DataFrame, top_n: int = 5) -> list[dict]:
         def _opt(key):
             value = row.get(key)
             return None if pd.isna(value) else round(float(value), 2)
-        out.append({
+        entry = {
             "player_id": int(row["player_id"]) if pd.notna(row.get("player_id")) else None,
             "name": row.get("name"),
             "position": row.get("position"),
@@ -167,8 +179,27 @@ def captaincy_board(predictions_df: pd.DataFrame, top_n: int = 5) -> list[dict]:
             "fixture_difficulty": _opt("fixture_difficulty"),
             "was_home": bool(row.get("was_home")) if pd.notna(row.get("was_home")) else None,
             "opponent": row.get("opponent_team"),
-        })
+        }
+        if band_quantiles:
+            q = band_quantiles.get(_band_label(float(row["predicted_points"])))
+            if q:
+                lo = max(0.0, float(row["predicted_points"]) + float(q["q_lo"]))
+                hi = max(0.0, float(row["predicted_points"]) + float(q["q_hi"]))
+                entry["xp_interval"] = f"{lo:.2f}–{hi:.2f}"
+        out.append(entry)
     return out
+
+
+def _load_band_quantiles() -> dict | None:
+    """Band quantiles from the committed scorecard conformal block (#21), if present."""
+    import json as _json
+    path = os.path.join(PROJECT_DIR, "data", "scorecard", "scorecard.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            bands = ((_json.load(f).get("conformal") or {}).get("band_quantiles") or None)
+        return bands or None
+    except Exception:
+        return None
 
 
 def build_brief_data(
@@ -179,7 +210,10 @@ def build_brief_data(
     predictions_df: pd.DataFrame,
     generated_at: str | None = None,
     fixture_window: int = 5,
+    band_quantiles: dict | None = None,
 ) -> dict:
+    if band_quantiles is None:
+        band_quantiles = _load_band_quantiles()
     deadline = None
     for event in bootstrap.get("events", []):
         if int(event.get("id", -1)) == int(gw):
@@ -190,7 +224,7 @@ def build_brief_data(
         "gw": int(gw),
         "deadline_time": deadline,
         "generated_at": generated_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "captaincy": captaincy_board(predictions_df),
+        "captaincy": captaincy_board(predictions_df, band_quantiles=band_quantiles),
         "fixtures": fixture_swings(fixtures_df, bootstrap, int(gw), n_gws=fixture_window),
         "blank_doubles": blank_double_note(fixtures_df, bootstrap, int(gw), n_gws=fixture_window),
         "prices": price_moves(bootstrap),
@@ -226,15 +260,21 @@ def render_brief_markdown(data: dict) -> str:
     else:
         lines.append("Top model xP candidates for the upcoming gameweek:")
         lines.append("")
-        lines.append("| Player | Pos | Team | Price (£m) | Model xP | Naive | FPL ep_next | Fixture |")
-        lines.append("|---|---|---|---:|---:|---:|---:|---|")
+        has_interval = any(row.get("xp_interval") for row in capt)
+        if has_interval:
+            lines.append("| Player | Pos | Team | Price (£m) | Model xP | xP 80% interval | Naive | FPL ep_next | Fixture |")
+            lines.append("|---|---|---|---:|---:|---:|---:|---:|---|")
+        else:
+            lines.append("| Player | Pos | Team | Price (£m) | Model xP | Naive | FPL ep_next | Fixture |")
+            lines.append("|---|---|---|---:|---:|---:|---:|---|")
         for row in capt:
             fixture = "—"
             if row.get("fixture_difficulty") is not None:
                 fixture = f"{'vs' if row.get('was_home') else '@'} {row.get('opponent') or '?'} ({_fmt(row['fixture_difficulty'], 0)})"
+            interval_cell = f" | {row['xp_interval']}" if has_interval else ""
             lines.append(
                 f"| {row.get('name')} | {row.get('position')} | {row.get('team')} | "
-                f"{_fmt(row.get('cost'), 1)} | {_fmt(row.get('model_xp'))} | "
+                f"{_fmt(row.get('cost'), 1)} | {_fmt(row.get('model_xp'))}{interval_cell} | "
                 f"{_fmt(row.get('naive'))} | {_fmt(row.get('fpl_ep_next'))} | {fixture} |"
             )
     lines.append("")

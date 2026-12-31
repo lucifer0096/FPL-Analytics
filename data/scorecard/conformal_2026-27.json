@@ -1,0 +1,158 @@
+{
+  "alpha": 0.2,
+  "band_quantiles": {
+    "0-0.5": {
+      "n": 4438,
+      "q_hi": -0.0185,
+      "q_lo": -0.2447
+    },
+    "0.5-1.5": {
+      "n": 2124,
+      "q_hi": 1.9313,
+      "q_lo": -1.3552
+    },
+    "1.5-3": {
+      "n": 2685,
+      "q_hi": 4.1965,
+      "q_lo": -2.029
+    },
+    "3+": {
+      "n": 1389,
+      "q_hi": 4.8788,
+      "q_lo": -3.1856
+    }
+  },
+  "banded_expanding_coverage": 0.8383,
+  "banded_subgroup_coverage": {
+    "did_not_play": {
+      "coverage": 0.8906,
+      "n": 5400
+    },
+    "played": {
+      "coverage": 0.7773,
+      "n": 4626
+    }
+  },
+  "expanding_coverage": 0.8149,
+  "honesty_rules": [
+    "Intervals are calibrated on walk-forward (backtest) residuals with an expanding window; they are not live-verified yet.",
+    "Coverage is verified on GW2-16 walk-forward rows (GW1 has no prior residuals).",
+    "Interval lower bound is clipped at 0 because FPL points cannot be negative."
+  ],
+  "label": "walk_forward_calibration",
+  "n_calibration_rows": 10636,
+  "per_gameweek_coverage": {
+    "1": {
+      "coverage": null,
+      "n": 610,
+      "note": "insufficient prior residuals"
+    },
+    "2": {
+      "coverage": 0.8195,
+      "n": 626,
+      "q_hi": 4.1376,
+      "q_lo": -1.8124
+    },
+    "3": {
+      "coverage": 0.8257,
+      "n": 654,
+      "q_hi": 2.5461,
+      "q_lo": -1.8846
+    },
+    "4": {
+      "coverage": 0.7997,
+      "n": 659,
+      "q_hi": 2.4295,
+      "q_lo": -1.8686
+    },
+    "5": {
+      "coverage": 0.8411,
+      "n": 667,
+      "q_hi": 2.5274,
+      "q_lo": -1.8647
+    },
+    "6": {
+      "coverage": 0.8276,
+      "n": 667,
+      "q_hi": 2.4394,
+      "q_lo": -1.8066
+    },
+    "7": {
+      "coverage": 0.8234,
+      "n": 668,
+      "q_hi": 2.3246,
+      "q_lo": -1.8066
+    },
+    "8": {
+      "coverage": 0.7967,
+      "n": 669,
+      "q_hi": 2.2549,
+      "q_lo": -1.8011
+    },
+    "9": {
+      "coverage": 0.8254,
+      "n": 670,
+      "q_hi": 2.3035,
+      "q_lo": -1.8011
+    },
+    "10": {
+      "coverage": 0.8304,
+      "n": 672,
+      "q_hi": 2.2576,
+      "q_lo": -1.7883
+    },
+    "11": {
+      "coverage": 0.7997,
+      "n": 674,
+      "q_hi": 2.2397,
+      "q_lo": -1.7726
+    },
+    "12": {
+      "coverage": 0.8207,
+      "n": 675,
+      "q_hi": 2.2531,
+      "q_lo": -1.7679
+    },
+    "13": {
+      "coverage": 0.8375,
+      "n": 677,
+      "q_hi": 2.2042,
+      "q_lo": -1.7598
+    },
+    "14": {
+      "coverage": 0.7938,
+      "n": 679,
+      "q_hi": 2.1895,
+      "q_lo": -1.7292
+    },
+    "15": {
+      "coverage": 0.7687,
+      "n": 683,
+      "q_hi": 2.1895,
+      "q_lo": -1.7336
+    },
+    "16": {
+      "coverage": 0.8149,
+      "n": 686,
+      "q_hi": 2.2168,
+      "q_lo": -1.7464
+    }
+  },
+  "residual_quantiles": {
+    "q_hi": 2.1924,
+    "q_lo": -1.7453
+  },
+  "season": "2026-27",
+  "source": "GW1-16 walk-forward residuals (data/exports/trialgate/trialgate_export.csv)",
+  "subgroup_coverage": {
+    "did_not_play": {
+      "coverage": 0.943,
+      "n": 5400
+    },
+    "played": {
+      "coverage": 0.6654,
+      "n": 4626
+    }
+  },
+  "target_coverage": 0.8
+}

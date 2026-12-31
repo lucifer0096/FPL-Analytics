@@ -23,6 +23,7 @@ from shared import (
     render_pitch,
     render_sidebar,
     suggest_team_transfers,
+    xp_interval_text,
 )
 
 st.set_page_config(
@@ -144,9 +145,9 @@ if loaded:
             vice = rec.get("vice")
             st.markdown(
                 f"**Suggested captain:** {cap['name']} ({cap['position']}, {cap['team']}) — "
-                f"{cap['model_xp']:.2f} model xP"
+                f"{cap['model_xp']:.2f} model xP{xp_interval_text(cap['model_xp'])}"
                 + (
-                    f" · **Vice:** {vice['name']} — {vice['model_xp']:.2f} model xP"
+                    f" · **Vice:** {vice['name']} — {vice['model_xp']:.2f} model xP{xp_interval_text(vice['model_xp'])}"
                     if vice else ""
                 )
             )
@@ -193,12 +194,15 @@ if loaded:
                 axis=1,
             )
             display["Fixture"] = fixture
+            display["xp_80_interval"] = display["model_xp"].map(
+                lambda v: xp_interval_text(v).strip(" ()").replace("80% interval ", "") or "—"
+            )
             table = display[[
-                "name", "position", "team", "cost", "model_xp", "fpl_ep_next",
+                "name", "position", "team", "cost", "model_xp", "xp_80_interval", "fpl_ep_next",
                 "Fixture", "xp_source", "Recorded", "Role",
             ]].rename(columns={
                 "name": "Player", "position": "Pos", "team": "Team",
-                "cost": "Price (£m)", "model_xp": "Model xP",
+                "cost": "Price (£m)", "model_xp": "Model xP", "xp_80_interval": "xP 80% interval",
                 "fpl_ep_next": "FPL ep_next", "xp_source": "xP source",
             })
             st.dataframe(table.round({"Price (£m)": 1, "Model xP": 2, "FPL ep_next": 2}),
