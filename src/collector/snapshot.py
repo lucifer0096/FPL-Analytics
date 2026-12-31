@@ -21,6 +21,7 @@ import sys
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import contracts
 import fpl_api
 
 RAW_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "data", "raw")
@@ -93,6 +94,11 @@ def snapshot_fixtures(fixtures: list, season: str) -> str:
     out_path = os.path.join(out_dir, "fixtures.csv")
     if not fixtures:
         return out_path
+    # Data contract (#23): fail loudly (with counts) instead of persisting
+    # malformed fixtures that downstream code would read as zeroes.
+    report = contracts.validate_fixtures(fixtures)
+    for warning in report["warnings"]:
+        print(f"fixtures contract warning: {warning}")
     with open(out_path, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=fixtures[0].keys())
         writer.writeheader()
@@ -127,6 +133,13 @@ def snapshot_gameweek_stats(bootstrap: dict, season: str) -> str:
     if not rows:
         print("No finished gameweeks yet — nothing to write.")
         return out_path
+
+    # Data contract (#23) on the core training file: required columns must be
+    # present with no missing ids/rounds, ranges enforced, null rates
+    # reported. Missing stays missing -- never silently converted to 0 here.
+    report = contracts.validate_gw_history(rows)
+    for warning in report["warnings"]:
+        print(f"gw_history contract warning: {warning}")
 
     fieldnames = list(rows[0].keys())
     with open(out_path, "w", newline="", encoding="utf-8") as f:
