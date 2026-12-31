@@ -3896,10 +3896,11 @@ def render_freshness_badge() -> None:
 
 
 def render_proof_strip() -> None:
-    """Hero proof strip (Muse #18): the model's real track record from the
-    committed scorecard -- walk-forward vs naive, backtest vs naive, live
-    progress -- plus the freshness badge. Every number comes from
-    data/scorecard/scorecard.json; nothing is hard-coded."""
+    """Hero proof strip (Muse #18/#27): the model's real track record from the
+    committed scorecard -- walk-forward vs naive, conformal interval coverage,
+    live record -- plus the freshness badge. Every number comes from the
+    committed scorecard artifacts; nothing is hard-coded. Labels keep
+    backtest/walk-forward/live distinct (never conflated)."""
     card = load_scorecard() or {}
     chips = []
     wf = card.get("walk_forward") or {}
@@ -3916,11 +3917,21 @@ def render_proof_strip() -> None:
             f'<span class="fpl-proof-label">Backtest</span>'
             f'MAE {backtest["model_mae"]:.3f} vs naive {backtest.get("naive_mae", 0):.3f}'
         )
+    conformal = card.get("conformal") or {}
+    cov = conformal.get("expanding_coverage")
+    target = conformal.get("target_coverage")
+    if cov is not None and target is not None:
+        chips.append(
+            f'<span class="fpl-proof-label">Intervals</span>'
+            f'{float(cov)*100:.1f}% coverage (target {float(target)*100:.0f}%, walk-forward)'
+        )
     live = card.get("live") or {}
     pending = live.get("pending_snapshot_gws") or []
+    drift = (live.get("drift") or {}).get("status")
+    drift_txt = f" · drift {drift}" if drift else ""
     chips.append(
         f'<span class="fpl-proof-label">Live</span>'
-        f'{live.get("scored_gws", 0)} GWs scored · {len(pending)} pending'
+        f'{live.get("scored_gws", 0)} GWs scored · {len(pending)} pending{drift_txt}'
     )
     chips_html = "".join(f'<span class="fpl-proof-chip">{c}</span>' for c in chips)
     st.markdown(f'<div class="fpl-proof-strip">{chips_html}</div>', unsafe_allow_html=True)

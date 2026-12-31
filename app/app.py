@@ -29,6 +29,7 @@ from shared import (
     render_pitch, inject_shared_css, render_sidebar, render_data_status,
     render_proof_strip, render_footer,
     optimize_transfers, optimize_squad, POSITION_REQUIREMENTS,
+    model_predictions_for_gw, recommend_team_lineup, xp_interval_text,
 )
 
 st.set_page_config(
@@ -193,7 +194,6 @@ def _render_my_squad_tab():
         latest_gw = collected_gws[-1]
         picks_data = load_current_squad_picks(MANAGER_ENTRY_ID, latest_gw)
         squad_df = build_live_squad_df(picks_data, latest_gw)
-        entry_hist = picks_data["entry_history"]
 
         # This gameweek's points are summed directly from the same real,
         # live per-player points shown on the pitch below (squad_df's
@@ -209,12 +209,7 @@ def _render_my_squad_tab():
         gw_points = int(squad_df["predicted_points"].sum())
         live_gw_points = (latest_gw, gw_points)
 
-        pcol1, pcol2, pcol3, pcol4 = st.columns(4)
-        # Real per-gameweek context: this score vs FPL's OWN real
-        # all-managers average for the same gameweek (average_entry_score,
-        # straight from bootstrap-static's events) -- a bare GW score means
-        # little on its own; "+12 vs average" reads instantly, which is the
-        # comparison FPL itself puts front and centre every week.
+        # --- Decision-first summary (Muse #27): what to do this GW, with proof ---
         gw_average = None
         try:
             for evt in _load_bootstrap().get("events", []):
@@ -223,35 +218,143 @@ def _render_my_squad_tab():
                     break
         except Exception:
             gw_average = None
+
+        # Enrich the real squad with model xP for the *next* decision GW so the
+        # recommendation is forward-looking (not the live points already scored).
+        next_decision_gw = latest_gw + 1
+        model_squad = squad_df.copy()
+        model_squad["model_xp"] = pd.NA
+        model_xp_available = False
+        try:
+            pred = model_predictions_for_gw(next_decision_gw)
+            pred_map = pred.set_index("player_id")["predicted_points"] if not pred.empty else {}
+            model_squad["model_xp"] = model_squad["player_id"].map(pred_map)
+            model_xp_available = model_squad["model_xp"].notna().any()
+        except Exception:
+            model_xp_available = False
+
+        # Recommended XI / captain / projected gain (model xP) when available.
+        rec = None
+        recommended_xp = None
+        current_xi_xp = None
+        gain_vs_recorded = None
+        rec_captain = None
+        rec_vice = None
+        if model_xp_available:
+            rec_df = model_squad.copy()
+            rec_df["predicted_points"] = pd.to_numeric(rec_df["model_xp"], errors="coerce").fillna(0.0)
+            rec_df, rec = recommend_team_lineup(rec_df)
+            starters_mask = rec_df["recommended_starting_xi"]
+            recorded_mask = rec_df["in_starting_xi"]
+            recommended_xp = float(rec_df.loc[starters_mask, "predicted_points"].sum())
+            current_xi_xp = float(rec_df.loc[recorded_mask, "predicted_points"].sum())
+            gain_vs_recorded = recommended_xp - current_xi_xp
+            rec_captain = (rec or {}).get("captain")
+            rec_vice = (rec or {}).get("vice")
+
+        pcol1, pcol2, pcol3, pcol4 = st.columns(4)
         pcol1.metric(
             f"GW{latest_gw} points", gw_points,
             delta=(gw_points - gw_average) if gw_average is not None else None,
             help=(f"Green/red = points vs FPL's real average across ALL managers "
-                  f"this gameweek ({gw_average})." if gw_average is not None
-                  else "FPL's real all-managers average for this gameweek isn't available yet."),
+                  f"this gameweek ({gw_average}). Live score from FPL picks feed." if gw_average is not None
+                  else "Live score from FPL picks feed; all-managers average not available yet."),
         )
-        pcol2.metric("Total points", entry_hist["total_points"] + (gw_points - entry_hist["points"]))
-        pcol3.metric("Overall rank", f"{entry_hist['overall_rank']:,}")
-        pcol4.metric("Points on bench", entry_hist["points_on_bench"])
-
-        captain_row = squad_df[squad_df["is_captain"]]
-        if not captain_row.empty:
-            st.caption(f"Captain: **{captain_row.iloc[0]['name']}** (points doubled below)")
-
-        # Real captain suggestion, using FPL's OWN ep_next field for every
-        # starter in THIS squad -- links directly into the squad just built
-        # above rather than a separate tool. Only shown as a distinct
-        # suggestion when it actually differs from the real choice already
-        # made, so agreement doesn't produce redundant noise.
-        suggested_captain = suggest_captain(squad_df)
-        if suggested_captain is not None and (
-            captain_row.empty or suggested_captain["player_id"] != captain_row.iloc[0]["player_id"]
-        ):
-            st.info(
-                f"💡 Suggested captain based on FPL's own real expected-points data: "
-                f"**{suggested_captain['name']}** ({suggested_captain['ep_next']:.1f} expected pts) "
-                f"— currently the highest-`ep_next` starter in your squad."
+        if model_xp_available and recommended_xp is not None:
+            pcol2.metric(
+                f"Model xP (rec. XI, GW{next_decision_gw})",
+                f"{recommended_xp:.2f}",
+                delta=(f"+{gain_vs_recorded:.2f} vs your XI" if gain_vs_recorded is not None and abs(gain_vs_recorded) > 0.05 else "matches your XI"),
+                help="Model expected points for the recommended starting XI for the next gameweek. Gain compares recommended XI vs your recorded starting XI (model xP). Not a guarantee.",
             )
+        else:
+            pcol2.metric("Model xP (next GW)", "—", help="Model xP unavailable; showing live/recorded data only.")
+        if rec_captain:
+            pcol3.metric(
+                "Captain (model)",
+                rec_captain["name"],
+                delta=f"{rec_captain['model_xp']:.2f} xP",
+                help="Highest model-xP starter in your squad. See interval below (uncertainty).",
+            )
+        else:
+            pcol3.metric("Captain (model)", "—")
+        # Availability / rotation flag count (decision risk)
+        flag_count = 0
+        try:
+            boot = _load_bootstrap()
+            chance = {p["id"]: p.get("chance_of_playing_next_round") for p in boot.get("elements", [])}
+            news_map = {p["id"]: (p.get("news") or "") for p in boot.get("elements", [])}
+            for _, r in squad_df.iterrows():
+                c = chance.get(int(r["player_id"]))
+                if c is not None and c < 100:
+                    flag_count += 1
+                elif str(news_map.get(int(r["player_id"])) or "").strip():
+                    flag_count += 1
+        except Exception:
+            flag_count = 0
+        pcol4.metric(
+            "Availability flags",
+            str(flag_count),
+            delta=("check squad" if flag_count else "clear"),
+            delta_color=("inverse" if flag_count else "normal"),
+            help="Players in your squad with FPL chance_of_playing_next_round < 100% or injury/news flag. Rotation/minutes risk — verify before deadline.",
+        )
+
+        # Decision line: captain + interval + gain + what would change the call
+        if rec_captain:
+            cap_int = xp_interval_text(rec_captain["model_xp"]).strip()
+            vice_txt = ""
+            if rec_vice:
+                vice_txt = f" Vice: **{rec_vice['name']}** ({rec_vice['model_xp']:.2f} xP{xp_interval_text(rec_vice['model_xp'])})."
+            gain_txt = ""
+            if gain_vs_recorded is not None and abs(gain_vs_recorded) > 0.05:
+                gain_txt = f" Recommended XI is **+{gain_vs_recorded:.2f} xP** vs your recorded XI (model projection, not a guarantee)."
+            elif gain_vs_recorded is not None:
+                gain_txt = " Recommended XI matches your recorded XI on model xP."
+            st.info(
+                f"**This GW decision (model):** Captain **{rec_captain['name']}** "
+                f"({rec_captain['model_xp']:.2f} xP{(' ' + cap_int) if cap_int else ''}).{vice_txt}{gain_txt} "
+                f"Uncertainty: 80% conformal interval (walk-forward calibrated). "
+                f"Drivers to check: minutes/rotation risk, injuries (flags above), fixture difficulty. "
+                f"Would change the call: a late injury/rotation update, or a minutes-risk flag on the captain."
+            )
+        else:
+            # fallback to FPL ep_next suggestion
+            captain_row = squad_df[squad_df["is_captain"]]
+            if not captain_row.empty:
+                st.caption(f"Captain: **{captain_row.iloc[0]['name']}** (points doubled below)")
+            suggested_captain = suggest_captain(squad_df)
+            if suggested_captain is not None and (
+                captain_row.empty or suggested_captain["player_id"] != captain_row.iloc[0]["player_id"]
+            ):
+                st.info(
+                    f"💡 Suggested captain based on FPL's own real expected-points data: "
+                    f"**{suggested_captain['name']}** ({suggested_captain['ep_next']:.1f} expected pts) "
+                    f"— currently the highest-`ep_next` starter in your squad."
+                )
+
+        # Rotation/availability flags table (decision-relevant)
+        try:
+            boot = _load_bootstrap()
+            el = {p["id"]: p for p in boot.get("elements", [])}
+            flag_rows = []
+            for _, r in squad_df.iterrows():
+                p = el.get(int(r["player_id"]), {})
+                chance = p.get("chance_of_playing_next_round")
+                news = (p.get("news") or "").strip()
+                if (chance is not None and chance < 100) or news:
+                    flag_rows.append({
+                        "Player": r["name"],
+                        "Pos": r["position"],
+                        "Start?": "XI" if r.get("in_starting_xi") else "Bench",
+                        "Chance next GW %": chance,
+                        "News": news or "—",
+                    })
+            if flag_rows:
+                st.caption("Availability / rotation flags (FPL feed) — check before deadline:")
+                st.dataframe(pd.DataFrame(flag_rows), width="stretch", hide_index=True)
+        except Exception:
+            pass
 
         render_pitch(squad_df)
         st.caption(
@@ -259,6 +362,34 @@ def _render_my_squad_tab():
             f"entry/{MANAGER_ENTRY_ID}/event/{latest_gw}/picks — not the optimizer. "
             f"Points shown may still be provisional if bonus points haven't been finalized yet."
         )
+
+        # Fold-in: quick decision links (Team Lookup inside Decision; Methods one click away)
+        st.caption("More: use **Team Lookup** (sidebar) to inspect any rival/team; see **Methods & proof** for model card, calibration, and experiment log.")
+
+        # Fold-in: latest weekly brief (captaincy) into the decision screen
+        try:
+            from shared import load_brief_archive, read_brief_markdown
+            archive = load_brief_archive()
+            if archive:
+                latest = archive[0]
+                md = read_brief_markdown(latest["path"])
+                # extract Captaincy section lines (simple)
+                lines = md.splitlines()
+                cap_lines = []
+                in_cap = False
+                for ln in lines:
+                    if ln.strip().lower().startswith("## captain"):
+                        in_cap = True
+                        continue
+                    if in_cap and ln.startswith("## "):
+                        break
+                    if in_cap:
+                        cap_lines.append(ln)
+                if cap_lines:
+                    with st.expander(f"Weekly brief (GW{latest['gw']}) — captaincy (folded in)", expanded=False):
+                        st.markdown("\n".join(cap_lines).strip())
+        except Exception:
+            pass
         st.caption(
             f"⚠️ If you've made a transfer for GW{latest_gw + 1} since this was collected, it "
             f"won't show here yet — checked directly against FPL's API: a gameweek's picks aren't "
@@ -283,77 +414,74 @@ def _render_my_squad_tab():
         st.session_state["live_squad_gw"] = latest_gw
 
     st.divider()
-    st.subheader("📈 2026-27 progress")
-    current_progress = load_current_season_progress(MANAGER_ENTRY_ID)
-    if current_progress.empty:
-        st.info(
-            "No 2026-27 gameweeks captured yet — this section fills in automatically, "
-            "gameweek by gameweek, once the collector captures real results."
-        )
-    else:
-        # The latest gameweek's points/total_points here can suffer the SAME
-        # entry_history-lags-behind-its-own-live-feed staleness as the My
-        # Squad metric above (verified directly: FPL's summary said 15 while
-        # the real per-player live feed already summed to 18) -- corrected
-        # using the same real gw_points already computed above from
-        # squad_df, when this row is for that same gameweek, so the chart/
-        # metrics below never contradict the pitch view above them.
-        if live_gw_points is not None and current_progress["gw"].iloc[-1] == live_gw_points[0]:
-            corrected_points = live_gw_points[1]
-            stale_points = current_progress["points"].iloc[-1]
-            current_progress.loc[current_progress.index[-1], "points"] = corrected_points
-            current_progress.loc[current_progress.index[-1], "total_points"] += (corrected_points - stale_points)
-
-        col1, col2 = st.columns(2)
-        with col1:
-            st.caption("Overall rank by gameweek (lower is better)")
-            st.line_chart(current_progress.set_index("gw")["overall_rank"])
-        with col2:
-            st.caption("Your points vs. the real average across ALL managers, by gameweek")
-            st.line_chart(current_progress.set_index("gw")[["points", "average_entry_score"]].rename(
-                columns={"points": "Your points", "average_entry_score": "Average (all managers)"}
-            ))
-        latest = current_progress.iloc[-1]
-        total_bench_points = current_progress["points_on_bench"].sum()
-        # Real rank movement vs the previous collected gameweek (positive =
-        # places gained) -- derived from FPL's own overall_rank on each row,
-        # the same number FPL's own rank-change arrows are drawn from. Only
-        # shown once a second real gameweek exists to compare against.
-        rank_delta = None
-        if len(current_progress) >= 2:
-            prev_rank = current_progress["overall_rank"].iloc[-2]
-            if pd.notna(prev_rank) and pd.notna(latest["overall_rank"]):
-                rank_delta = int(prev_rank - latest["overall_rank"])
-        mcol1, mcol2, mcol3, mcol4, mcol5 = st.columns(5)
-        mcol1.metric("Total points", f"{latest['total_points']:.0f}")
-        mcol2.metric(
-            "Overall rank", f"{latest['overall_rank']:,.0f}",
-            delta=rank_delta,
-            help="Places gained/lost vs last gameweek's overall rank (green = climbed, red = dropped).",
-        )
-        if pd.notna(latest["overall_rank_percentage"]):
-            mcol3.metric(
-                "Top %", f"{latest['overall_rank_percentage']:.0f}%",
-                help="FPL's own real 'you're in the top X%' figure for your current overall "
-                     "rank -- not derived here, taken directly from their own reported number.",
+    with st.expander("📈 Manager history (demoted — not a decision input)", expanded=False):
+        st.caption("Rank/bench/points history kept for context. The decision screen above is the primary view.")
+        current_progress = load_current_season_progress(MANAGER_ENTRY_ID)
+        if current_progress.empty:
+            st.info(
+                "No 2026-27 gameweeks captured yet — this section fills in automatically, "
+                "gameweek by gameweek, once the collector captures real results."
             )
-        mcol4.metric("Bank", f"£{latest['bank']:.1f}m")
-        mcol5.metric(
-            "Points left on bench", f"{total_bench_points:.0f}",
-            help="Real, running total of points_on_bench (FPL's own field) across every "
-                 "gameweek so far this season — points your bench scored that never counted "
-                 "toward your total, since only your starting XI's points count.",
-        )
-        st.dataframe(
-            current_progress.rename(columns={
-                "gw": "GW", "points": "GW points", "total_points": "Total points",
-                "overall_rank": "Overall rank", "bank": "Bank (£m)", "value": "Squad value (£m)",
-                "points_on_bench": "Bench points", "overall_rank_percentage": "Top %",
-                "average_entry_score": "Avg. (all managers)",
-            }).drop(columns=["event_transfers", "event_transfers_cost"]),
-            width="stretch",
-            hide_index=True,
-        )
+        else:
+            # The latest gameweek's points/total_points here can suffer the SAME
+            # entry_history-lags-behind-its-own-live-feed staleness as the My
+            # Squad metric above (verified directly: FPL's summary said 15 while
+            # the real per-player live feed already summed to 18) -- corrected
+            # using the same real gw_points already computed above from
+            # squad_df, when this row is for that same gameweek, so the chart/
+            # metrics below never contradict the pitch view above them.
+            if live_gw_points is not None and current_progress["gw"].iloc[-1] == live_gw_points[0]:
+                corrected_points = live_gw_points[1]
+                stale_points = current_progress["points"].iloc[-1]
+                current_progress.loc[current_progress.index[-1], "points"] = corrected_points
+                current_progress.loc[current_progress.index[-1], "total_points"] += (corrected_points - stale_points)
+
+            col1, col2 = st.columns(2)
+            with col1:
+                st.caption("Overall rank by gameweek (lower is better)")
+                st.line_chart(current_progress.set_index("gw")["overall_rank"])
+            with col2:
+                st.caption("Your points vs. the real average across ALL managers, by gameweek")
+                st.line_chart(current_progress.set_index("gw")[["points", "average_entry_score"]].rename(
+                    columns={"points": "Your points", "average_entry_score": "Average (all managers)"}
+                ))
+            latest = current_progress.iloc[-1]
+            total_bench_points = current_progress["points_on_bench"].sum()
+            rank_delta = None
+            if len(current_progress) >= 2:
+                prev_rank = current_progress["overall_rank"].iloc[-2]
+                if pd.notna(prev_rank) and pd.notna(latest["overall_rank"]):
+                    rank_delta = int(prev_rank - latest["overall_rank"])
+            mcol1, mcol2, mcol3, mcol4, mcol5 = st.columns(5)
+            mcol1.metric("Total points", f"{latest['total_points']:.0f}")
+            mcol2.metric(
+                "Overall rank", f"{latest['overall_rank']:,.0f}",
+                delta=rank_delta,
+                help="Places gained/lost vs last gameweek's overall rank (green = climbed, red = dropped).",
+            )
+            if pd.notna(latest["overall_rank_percentage"]):
+                mcol3.metric(
+                    "Top %", f"{latest['overall_rank_percentage']:.0f}%",
+                    help="FPL's own real 'you're in the top X%' figure for your current overall "
+                         "rank -- not derived here, taken directly from their own reported number.",
+                )
+            mcol4.metric("Bank", f"£{latest['bank']:.1f}m")
+            mcol5.metric(
+                "Points left on bench", f"{total_bench_points:.0f}",
+                help="Real, running total of points_on_bench (FPL's own field) across every "
+                     "gameweek so far this season — points your bench scored that never counted "
+                     "toward your total, since only your starting XI's points count.",
+            )
+            st.dataframe(
+                current_progress.rename(columns={
+                    "gw": "GW", "points": "GW points", "total_points": "Total points",
+                    "overall_rank": "Overall rank", "bank": "Bank (£m)", "value": "Squad value (£m)",
+                    "points_on_bench": "Bench points", "overall_rank_percentage": "Top %",
+                    "average_entry_score": "Avg. (all managers)",
+                }).drop(columns=["event_transfers", "event_transfers_cost"]),
+                width="stretch",
+                hide_index=True,
+            )
 
 
 with tab_squad:
