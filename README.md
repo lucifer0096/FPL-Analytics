@@ -142,7 +142,7 @@ Rolling form, availability, team form, fixture difficulty and new-player-baselin
 
 ## Model Training
 
-LightGBM on a rolling chronological split (2025-26 validation, 2026-27 untouched as the final holdout), single- vs two-stage architectures, leak-free baselines. Current result: **MAE 0.960 vs 1.052 for the naive baseline, against FPL's own xP at 1.070** — the remaining gap is a data problem, not a modeling one: **[docs/MODELING.md](docs/MODELING.md#model-training)**.
+LightGBM on a rolling chronological split (2025-26 validation, 2026-27 untouched as the final holdout), single- vs two-stage architectures, leak-free baselines. Current result: **MAE 0.960 vs 1.052 for the naive baseline, against FPL's own xP at 1.070** — the remaining gap is a data problem, not a modeling one: **[docs/MODELING.md](docs/MODELING.md#model-training)**. Every model variant since — hypothesis, protocol, result, ship/no-ship decision, pre-registered before running — is recorded in the **[experiment log](docs/EXPERIMENT_LOG.md)**.
 
 ## Squad Optimizer
 
