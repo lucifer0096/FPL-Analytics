@@ -204,6 +204,36 @@ else:
         st.info("Walk-forward report not found in the scorecard (data/scorecard/walkforward_2026-27.json).")
 
     st.divider()
+    _section_tag("fpl-tag-walkforward", "Walk-forward")
+    st.subheader("Error decomposition — where the model wins and loses (walk-forward)")
+    st.caption(
+        "Subgroup MAE from the same GW1-16 walk-forward evaluation (not live results). "
+        "Δ = model MAE − naive MAE; negative means the model beat naive in that subgroup. "
+        "TrialGate reference split: played 1.9756 vs 2.2756 (model wins), "
+        "did-not-play 0.4702 vs 0.3341 (model loses) — see the participation table."
+    )
+    ed = card.get("error_decomposition") or {}
+    if ed and ed.get("decompositions"):
+        for dim_name, groups in ed["decompositions"].items():
+            st.markdown(f"**{dim_name.replace('_', ' ').title()}**")
+            st.dataframe(
+                pd.DataFrame([
+                    {
+                        "Subgroup": label,
+                        "n": stats.get("n"),
+                        "Model MAE": stats.get("model_mae"),
+                        "Naive MAE": stats.get("naive_mae"),
+                        "Δ (model − naive)": stats.get("delta_model_minus_naive"),
+                    }
+                    for label, stats in groups.items()
+                ]),
+                width="stretch",
+                hide_index=True,
+            )
+    else:
+        st.info("Error decomposition not found in the scorecard (data/scorecard/error_decomposition_2026-27.json).")
+
+    st.divider()
     st.subheader("Honesty rules")
     for rule in card.get("honesty_rules") or []:
         st.markdown(f"- {rule}")

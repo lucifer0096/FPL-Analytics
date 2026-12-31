@@ -9,7 +9,138 @@
     "season": "2025-26",
     "source": "models/metrics.json chronological validation split"
   },
-  "generated_at": "2026-12-29T00:07:38Z",
+  "error_decomposition": {
+    "decompositions": {
+      "minutes_bucket": {
+        "0 (DNP)": {
+          "delta_model_minus_naive": 0.1363,
+          "model_mae": 0.4696,
+          "n": 5700,
+          "naive_mae": 0.3333
+        },
+        "1-59": {
+          "delta_model_minus_naive": -0.1813,
+          "model_mae": 1.1586,
+          "n": 1644,
+          "naive_mae": 1.3399
+        },
+        "60+": {
+          "delta_model_minus_naive": -0.3592,
+          "model_mae": 2.3836,
+          "n": 3292,
+          "naive_mae": 2.7428
+        }
+      },
+      "participation": {
+        "did_not_play": {
+          "delta_model_minus_naive": 0.1363,
+          "model_mae": 0.4696,
+          "n": 5700,
+          "naive_mae": 0.3333
+        },
+        "played": {
+          "delta_model_minus_naive": -0.2999,
+          "model_mae": 1.9756,
+          "n": 4936,
+          "naive_mae": 2.2756
+        }
+      },
+      "position": {
+        "DEF": {
+          "delta_model_minus_naive": -0.0385,
+          "model_mae": 1.3515,
+          "n": 3469,
+          "naive_mae": 1.3899
+        },
+        "FWD": {
+          "delta_model_minus_naive": -0.0769,
+          "model_mae": 1.148,
+          "n": 1252,
+          "naive_mae": 1.2249
+        },
+        "GK": {
+          "delta_model_minus_naive": 0.0353,
+          "model_mae": 0.7545,
+          "n": 1182,
+          "naive_mae": 0.7192
+        },
+        "MID": {
+          "delta_model_minus_naive": -0.1089,
+          "model_mae": 1.1433,
+          "n": 4733,
+          "naive_mae": 1.2522
+        }
+      },
+      "price_band": {
+        "5.0-6.9": {
+          "delta_model_minus_naive": -0.1108,
+          "model_mae": 1.4041,
+          "n": 4953,
+          "naive_mae": 1.5148
+        },
+        "7.0-8.9": {
+          "delta_model_minus_naive": -0.3706,
+          "model_mae": 2.3687,
+          "n": 348,
+          "naive_mae": 2.7392
+        },
+        "9.0+": {
+          "delta_model_minus_naive": -0.412,
+          "model_mae": 3.4703,
+          "n": 80,
+          "naive_mae": 3.8823
+        },
+        "<5.0": {
+          "delta_model_minus_naive": 0.0013,
+          "model_mae": 0.832,
+          "n": 5255,
+          "naive_mae": 0.8307
+        }
+      },
+      "venue": {
+        "away": {
+          "delta_model_minus_naive": -0.1004,
+          "model_mae": 1.122,
+          "n": 5315,
+          "naive_mae": 1.2224
+        },
+        "home": {
+          "delta_model_minus_naive": -0.032,
+          "model_mae": 1.215,
+          "n": 5321,
+          "naive_mae": 1.2469
+        }
+      }
+    },
+    "honesty_rules": [
+      "Walk-forward subgroup MAEs come from the same expanding-window GW1-16 evaluation as data/exports/trialgate/trialgate_export.csv; no model changes.",
+      "Subgroups are evaluations of walk-forward predictions, never live pre-deadline snapshot results; live scoring stays in the separate live block.",
+      "delta_model_minus_naive < 0 means the model beat the naive baseline in that subgroup."
+    ],
+    "label": "walk_forward",
+    "n": 10636,
+    "pooled": {
+      "delta_model_minus_naive": -0.0662,
+      "model_mae": 1.1685,
+      "n": 10636,
+      "naive_mae": 1.2347
+    },
+    "season": "2026-27",
+    "trialgate_reference": {
+      "did_not_play": {
+        "model_mae": 0.4702,
+        "n": 5700,
+        "naive_mae": 0.3341
+      },
+      "played": {
+        "model_mae": 1.9756,
+        "n": 4936,
+        "naive_mae": 2.2756
+      },
+      "source": "Dev Garg TrialGate subgroup split of data/exports/trialgate/trialgate_export.csv"
+    }
+  },
+  "generated_at": "2026-12-31T06:55:24Z",
   "honesty_rules": [
     "Live predictions are captured before the gameweek deadline and are never overwritten or retro-fitted.",
     "Backtest numbers come from the 2025-26 chronological validation split and are labelled separately from live results.",
@@ -21,7 +152,8 @@
     "label": "live",
     "note": "Live rows exist only for gameweeks with an immutable pre-deadline snapshot and a completed ledger result.",
     "pending_snapshot_gws": [
-      18
+      18,
+      19
     ],
     "per_gameweek": [],
     "rolling": {
