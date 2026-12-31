@@ -170,37 +170,37 @@ else:
                 + ", ".join(f"GW{g}" for g in pending)
             )
 
-        st.subheader("Live calibration & drift (auto-scored snapshots)")
-        drift = live.get("drift") or {}
-        calibration = live.get("calibration") or {}
-        if drift.get("status") == "alert":
-            st.error("Drift alerts: " + "; ".join(drift.get("alerts") or []))
-        elif drift.get("status") == "ok":
-            st.caption("Drift: ok — rolling model MAE beats naive and pooled bias is within threshold.")
-        else:
-            st.caption(
-                "Drift: insufficient live data yet (needs at least "
-                f"{(drift.get('thresholds') or {}).get('min_scored_gws_for_alerts', 2)} scored gameweeks)."
-            )
-        if calibration.get("bins"):
-            st.caption(
-                f"Pooled live calibration over n={calibration.get('n', 0):,} rows: "
-                f"mean predicted {calibration.get('mean_predicted')} vs mean actual "
-                f"{calibration.get('mean_actual')} (bias {calibration.get('mean_bias')})."
-            )
-            st.dataframe(
-                pd.DataFrame([
-                    {
-                        "Predicted band": b["band"],
-                        "n": b["n"],
-                        "Mean predicted": b["mean_predicted"],
-                        "Mean actual": b["mean_actual"],
-                    }
-                    for b in calibration["bins"]
-                ]),
-                width="stretch",
-                hide_index=True,
-            )
+    st.subheader("Live calibration & drift (auto-scored snapshots)")
+    drift = live.get("drift") or {}
+    calibration = live.get("calibration") or {}
+    if drift.get("status") == "alert":
+        st.error("Drift alerts: " + "; ".join(drift.get("alerts") or []))
+    elif drift.get("status") == "ok":
+        st.caption("Drift: ok — rolling model MAE beats naive and pooled bias is within threshold.")
+    else:
+        st.caption(
+            "Drift: insufficient live data yet (needs at least "
+            f"{(drift.get('thresholds') or {}).get('min_scored_gws_for_alerts', 2)} scored gameweeks)."
+        )
+    if calibration.get("bins"):
+        st.caption(
+            f"Pooled live calibration over n={calibration.get('n', 0):,} rows: "
+            f"mean predicted {calibration.get('mean_predicted')} vs mean actual "
+            f"{calibration.get('mean_actual')} (bias {calibration.get('mean_bias')})."
+        )
+        st.dataframe(
+            pd.DataFrame([
+                {
+                    "Predicted band": b["band"],
+                    "n": b["n"],
+                    "Mean predicted": b["mean_predicted"],
+                    "Mean actual": b["mean_actual"],
+                }
+                for b in calibration["bins"]
+            ]),
+            width="stretch",
+            hide_index=True,
+        )
 
     st.divider()
     _section_tag("fpl-tag-walkforward", "Walk-forward")
