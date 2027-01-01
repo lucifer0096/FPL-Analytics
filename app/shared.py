@@ -3220,22 +3220,16 @@ def render_sidebar() -> None:
     hardcoded description of this project's OWN data pipeline -- dev-
     facing documentation, not something useful to someone actually using
     the app to manage their team) with a real, live glanceable summary
-    (sidebar_summary()): total points, overall rank, and a countdown to
-    the next real gameweek deadline -- the kind of thing you'd want
-    visible no matter which tab is open, not just on My Squad."""
+    (sidebar_summary()): a countdown to the next real gameweek deadline
+    and the squad's next fixtures -- the decision-relevant context you'd
+    want visible no matter which tab is open. (Total points / overall
+    rank tiles were removed from the sidebar in Muse #27: vanity
+    manager metrics don't help next-GW decisions; the history itself
+    lives on Historical & Model -> Past Seasons.)"""
     manager_name = load_manager_name(MANAGER_ENTRY_ID)
     summary = sidebar_summary(MANAGER_ENTRY_ID)
     with st.sidebar:
         st.markdown(f"### ⚽ {manager_name}")
-
-        if summary["total_points"] is not None:
-            scol1, scol2 = st.columns(2)
-            scol1.metric("Points", summary["total_points"])
-            scol2.metric("Rank", f"{summary['overall_rank']:,}")
-            if summary["top_pct"] is not None:
-                st.caption(f"Top {summary['top_pct']:.0f}% overall")
-        else:
-            st.caption("No gameweeks collected yet this season.")
 
         st.divider()
 
