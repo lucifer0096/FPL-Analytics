@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from shared import (
     SEASON_ORDER, MANAGER_ENTRY_ID,
     load_features, season_pool, season_insights,
-    load_model_metrics, load_manager_history,
+    load_model_metrics, load_manager_history, load_current_season_progress,
     render_pitch, inject_shared_css, render_sidebar,
     optimize_squad,
 )
@@ -321,6 +321,32 @@ with tab_past:
             width="stretch",
             hide_index=True,
         )
+        # 2026-27 in-progress gameweek-by-gameweek progress, moved here from
+        # Home per Muse #27 (vanity manager metrics demoted off the
+        # decision screen; data preserved, not deleted).
+        st.subheader("📈 2026-27 progress so far")
+        _prog = load_current_season_progress(MANAGER_ENTRY_ID)
+        if _prog.empty:
+            st.info("No 2026-27 gameweeks captured yet — fills in gameweek by gameweek.")
+        else:
+            _c1, _c2 = st.columns(2)
+            with _c1:
+                st.caption("Overall rank by gameweek (lower is better)")
+                st.line_chart(_prog.set_index("gw")["overall_rank"])
+            with _c2:
+                st.caption("Your points vs. the real average across ALL managers, by gameweek")
+                st.line_chart(_prog.set_index("gw")[["points", "average_entry_score"]].rename(
+                    columns={"points": "Your points", "average_entry_score": "Average (all managers)"}))
+            st.dataframe(
+                _prog.rename(columns={
+                    "gw": "GW", "points": "GW points", "total_points": "Total points",
+                    "overall_rank": "Overall rank", "bank": "Bank (£m)", "value": "Squad value (£m)",
+                    "points_on_bench": "Bench points", "overall_rank_percentage": "Top %",
+                    "average_entry_score": "Avg. (all managers)",
+                }).drop(columns=["event_transfers", "event_transfers_cost"], errors="ignore"),
+                width="stretch", hide_index=True,
+            )
+            st.caption("Context only — not a decision input. Home answers 'what do I do this GW'.")
         st.caption(
             "Fetched LIVE from FPL's own entry-history API on every page load "
             "(`load_manager_history()`, 60s-ttl cache), falling back to this project's own "

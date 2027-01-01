@@ -30,6 +30,7 @@ from shared import (
     render_proof_strip, render_footer,
     optimize_transfers, optimize_squad, POSITION_REQUIREMENTS,
     model_predictions_for_gw, recommend_team_lineup, xp_interval_text,
+    fetch_team_lookup, build_team_lookup_squad, TeamLookupError,
 )
 
 st.set_page_config(
@@ -181,7 +182,6 @@ def _render_my_squad_tab():
         st.caption("🔴 Live gameweek in progress — this section auto-refreshes every 60 seconds.")
 
     collected_gws = _collected_gws()
-    live_gw_points = None  # set below when a real squad's live points are computed, reused by the progress section further down
 
     if not collected_gws:
         st.info(
@@ -207,7 +207,6 @@ def _render_my_squad_tab():
         # cards underneath it, and matches the real live per-player source
         # sooner than the summary field catches up.
         gw_points = int(squad_df["predicted_points"].sum())
-        live_gw_points = (latest_gw, gw_points)
 
         # --- Decision-first summary (Muse #27): what to do this GW, with proof ---
         gw_average = None
@@ -390,6 +389,58 @@ def _render_my_squad_tab():
                         st.markdown("\n".join(cap_lines).strip())
         except Exception:
             pass
+
+        # Team Lookup inside Decision (#27): rival/team inspection without
+        # leaving the decision screen. Session-only, read-only public API.
+        with st.expander("🔎 Team Lookup — inside Decision (any public team ID)", expanded=False):
+            _tl_col1, _tl_col2 = st.columns([3, 1])
+            with _tl_col1:
+                _tl_raw = st.text_input(
+                    "FPL team ID", key="decision_team_lookup_id",
+                    placeholder="e.g. 1234567",
+                )
+            with _tl_col2:
+                st.write("")
+                _tl_clicked = st.button("Load team", key="decision_team_lookup_btn")
+            if _tl_clicked:
+                _tl_text = (_tl_raw or "").strip()
+                if not _tl_text.isdigit() or int(_tl_text) <= 0:
+                    st.error("Team ID must be a positive whole number.")
+                else:
+                    try:
+                        _tl_data = fetch_team_lookup(int(_tl_text), int(latest_gw))
+                        _tl_pred = model_predictions_for_gw(next_decision_gw)
+                        _tl_squad = build_team_lookup_squad(
+                            _tl_data["picks"], _load_bootstrap(), _tl_pred)
+                        _tl_squad, _tl_rec = recommend_team_lineup(_tl_squad)
+                        _tl_cap = (_tl_rec or {}).get("captain")
+                        if _tl_cap:
+                            st.markdown(
+                                f"**Rival captain (model):** {_tl_cap['name']} "
+                                f"({_tl_cap['model_xp']:.2f} xP{xp_interval_text(_tl_cap['model_xp'])})"
+                            )
+                        if (_tl_rec or {}).get("recommended_starting_xp") is not None:
+                            _tl_gain = (_tl_rec or {}).get("gain_vs_recorded")
+                            st.caption(
+                                f"Recommended XI xP {_tl_rec['recommended_starting_xp']:.2f}"
+                                + (f" vs recorded starters {_tl_rec.get('current_starting_xp', 0):.2f} "
+                                   f"({float(_tl_gain):+.2f})" if _tl_gain is not None else "")
+                                + " — model projection, 80% interval is walk-forward calibrated."
+                            )
+                        _tl_show = _tl_squad.copy()
+                        _tl_show["xP 80% interval"] = _tl_show["model_xp"].map(
+                            lambda v: xp_interval_text(v).strip(" ()").replace("80% interval ", "") or "—"
+                        )
+                        st.dataframe(
+                            _tl_show[["name", "position", "team", "cost",
+                                      "model_xp", "xP 80% interval"]],
+                            width="stretch", hide_index=True,
+                        )
+                    except TeamLookupError as _tl_exc:
+                        st.error(str(_tl_exc))
+                    except Exception as _tl_exc:
+                        st.error(f"Team lookup failed: {_tl_exc}")
+
         st.caption(
             f"⚠️ If you've made a transfer for GW{latest_gw + 1} since this was collected, it "
             f"won't show here yet — checked directly against FPL's API: a gameweek's picks aren't "
@@ -414,75 +465,11 @@ def _render_my_squad_tab():
         st.session_state["live_squad_gw"] = latest_gw
 
     st.divider()
-    with st.expander("📈 Manager history (demoted — not a decision input)", expanded=False):
-        st.caption("Rank/bench/points history kept for context. The decision screen above is the primary view.")
-        current_progress = load_current_season_progress(MANAGER_ENTRY_ID)
-        if current_progress.empty:
-            st.info(
-                "No 2026-27 gameweeks captured yet — this section fills in automatically, "
-                "gameweek by gameweek, once the collector captures real results."
-            )
-        else:
-            # The latest gameweek's points/total_points here can suffer the SAME
-            # entry_history-lags-behind-its-own-live-feed staleness as the My
-            # Squad metric above (verified directly: FPL's summary said 15 while
-            # the real per-player live feed already summed to 18) -- corrected
-            # using the same real gw_points already computed above from
-            # squad_df, when this row is for that same gameweek, so the chart/
-            # metrics below never contradict the pitch view above them.
-            if live_gw_points is not None and current_progress["gw"].iloc[-1] == live_gw_points[0]:
-                corrected_points = live_gw_points[1]
-                stale_points = current_progress["points"].iloc[-1]
-                current_progress.loc[current_progress.index[-1], "points"] = corrected_points
-                current_progress.loc[current_progress.index[-1], "total_points"] += (corrected_points - stale_points)
-
-            col1, col2 = st.columns(2)
-            with col1:
-                st.caption("Overall rank by gameweek (lower is better)")
-                st.line_chart(current_progress.set_index("gw")["overall_rank"])
-            with col2:
-                st.caption("Your points vs. the real average across ALL managers, by gameweek")
-                st.line_chart(current_progress.set_index("gw")[["points", "average_entry_score"]].rename(
-                    columns={"points": "Your points", "average_entry_score": "Average (all managers)"}
-                ))
-            latest = current_progress.iloc[-1]
-            total_bench_points = current_progress["points_on_bench"].sum()
-            rank_delta = None
-            if len(current_progress) >= 2:
-                prev_rank = current_progress["overall_rank"].iloc[-2]
-                if pd.notna(prev_rank) and pd.notna(latest["overall_rank"]):
-                    rank_delta = int(prev_rank - latest["overall_rank"])
-            mcol1, mcol2, mcol3, mcol4, mcol5 = st.columns(5)
-            mcol1.metric("Total points", f"{latest['total_points']:.0f}")
-            mcol2.metric(
-                "Overall rank", f"{latest['overall_rank']:,.0f}",
-                delta=rank_delta,
-                help="Places gained/lost vs last gameweek's overall rank (green = climbed, red = dropped).",
-            )
-            if pd.notna(latest["overall_rank_percentage"]):
-                mcol3.metric(
-                    "Top %", f"{latest['overall_rank_percentage']:.0f}%",
-                    help="FPL's own real 'you're in the top X%' figure for your current overall "
-                         "rank -- not derived here, taken directly from their own reported number.",
-                )
-            mcol4.metric("Bank", f"£{latest['bank']:.1f}m")
-            mcol5.metric(
-                "Points left on bench", f"{total_bench_points:.0f}",
-                help="Real, running total of points_on_bench (FPL's own field) across every "
-                     "gameweek so far this season — points your bench scored that never counted "
-                     "toward your total, since only your starting XI's points count.",
-            )
-            st.dataframe(
-                current_progress.rename(columns={
-                    "gw": "GW", "points": "GW points", "total_points": "Total points",
-                    "overall_rank": "Overall rank", "bank": "Bank (£m)", "value": "Squad value (£m)",
-                    "points_on_bench": "Bench points", "overall_rank_percentage": "Top %",
-                    "average_entry_score": "Avg. (all managers)",
-                }).drop(columns=["event_transfers", "event_transfers_cost"]),
-                width="stretch",
-                hide_index=True,
-            )
-
+    # Manager rank/bench/points history moved OFF Home (#27 cut/demote:
+    # preserved on the Historical & Model page's Past Seasons tab, where
+    # load_manager_history already lives -- not deleted, just not a
+    # decision input competing with the decision screen above.)
+    st.caption("📈 Manager history (rank/bench/points) lives on **Historical & Model → Past Seasons** — demoted from Home per #27; the decision screen above is the primary view.")
 
 with tab_squad:
     _render_my_squad_tab()
@@ -862,7 +849,7 @@ def _render_transfers_tab():
                                 f'<span class="fpl-tr-tag">{tag}</span>'
                                 f'<div class="fpl-tr-name">{row["name"]}</div>'
                                 f'<div class="fpl-tr-meta">{row["position"]} · {row["team"]} · {price_label(row)}</div>'
-                                f'<div class="fpl-tr-xp">xP {row["predicted_points"]:.1f}</div>'
+                                f'<div class="fpl-tr-xp">xP {row["predicted_points"]:.1f}{xp_interval_text(row["predicted_points"])}</div>'
                                 f"{_fixture_strip(row['team'])}</div>"
                             )
 
