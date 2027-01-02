@@ -102,6 +102,16 @@ else:
     rolling = live.get("rolling") or {}
     per_gw = live.get("per_gameweek") or []
     pending = live.get("pending_snapshot_gws") or []
+    missed = live.get("missed_snapshot_gws") or []
+    if missed:
+        st.error(
+            "Missed pre-deadline snapshot for "
+            + ", ".join(f"GW{g}" for g in missed)
+            + " — that gameweek can never be scored live (snapshots are "
+            "write-once and refuse capture after the deadline; they are never "
+            "backfilled). The live record above is incomplete until the "
+            "capture gap is fixed."
+        )
 
     l1, l2, l3, l4 = st.columns(4)
     l1.metric("Live gameweeks scored", live.get("scored_gws", 0))

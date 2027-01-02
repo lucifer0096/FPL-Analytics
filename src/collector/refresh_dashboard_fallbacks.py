@@ -294,6 +294,13 @@ def refresh_scorecard() -> bool:
             f"Scorecard {'updated' if changed else 'unchanged'} for {season} "
             f"(scored_gws={live.get('scored_gws', 0)})"
         )
+        missed = live.get("missed_snapshot_gws") or []
+        if missed:
+            print(
+                "WARNING: missed pre-deadline snapshot(s) for "
+                + ", ".join(f"GW{g}" for g in missed)
+                + " -- those gameweeks can never be scored live (#28)"
+            )
         return changed
     except Exception as exc:
         print(f"Scorecard refresh skipped ({exc})")

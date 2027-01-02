@@ -255,3 +255,58 @@ def test_generate_scorecard_includes_walkforward_block(tmp_path, monkeypatch):
     # labelled "live".
     assert payload["live"]["label"] == "live"
     assert payload["walk_forward"]["label"] == "walk_forward"
+
+
+def _capture_gws(tmp_path, gws):
+    """Capture one immutable pre-deadline snapshot per GW in ``gws``."""
+    snap_dir = str(tmp_path / "snapshots")
+    preds = [{"player_id": 1, "name": "A", "position": "MID", "team": "Arsenal",
+              "predicted_points": 4, "naive_baseline": 3, "fpl_ep_next": 5}]
+    for gw in gws:
+        ok, _ = scorecard.capture_pre_deadline_snapshot(
+            "2026-27", gw, "2026-09-01T12:00:00Z", preds,
+            captured_at="2026-08-30T12:00:00Z", snapshots_dir=snap_dir,
+        )
+        assert ok
+    return snap_dir
+
+
+def test_missed_snapshot_gws_only_from_first_snapshot_onward(tmp_path):
+    # #28: completed GWs with ledger actuals but no pre-deadline snapshot are
+    # "missed" -- but only from the first snapshot GW onward. Earlier GWs
+    # predate the capture system and are deliberately never backfilled.
+    snap_dir = _capture_gws(tmp_path, [18, 20])
+    actuals = {17: {1: 3}, 18: {1: 5}, 19: {1: 2}, 20: {1: 4}}
+    payload = scorecard.build_scorecard(
+        "2026-27", scorecard.list_snapshots("2026-27", snap_dir), actuals,
+        backtest={"label": "backtest"}, generated_at="2026-09-02T00:00:00Z",
+    )
+    assert payload["live"]["missed_snapshot_gws"] == [19]
+    assert payload["live"]["pending_snapshot_gws"] == []
+
+
+def test_no_snapshots_means_no_missed_gws(tmp_path):
+    payload = scorecard.build_scorecard(
+        "2026-27", [], {1: {1: 3}, 2: {1: 4}},
+        backtest={"label": "backtest"}, generated_at="2026-09-02T00:00:00Z",
+    )
+    assert payload["live"]["missed_snapshot_gws"] == []
+    assert payload["live"]["scored_gws"] == 0
+
+
+def test_write_scorecard_ignores_generated_at_only_change(tmp_path):
+    # #28: the collector regenerates the scorecard every run; a rebuild whose
+    # only difference is the generated_at stamp must not rewrite/recommit.
+    import json
+    out = str(tmp_path / "scorecard.json")
+    base = {"season": "2026-27", "live": {"scored_gws": 1}}
+    assert scorecard.write_scorecard_if_changed(
+        dict(base, generated_at="2026-09-02T00:00:00Z"), path=out)
+    assert not scorecard.write_scorecard_if_changed(
+        dict(base, generated_at="2026-09-03T00:00:00Z"), path=out)
+    stored = json.loads(open(out, encoding="utf-8").read())
+    assert stored["generated_at"] == "2026-09-02T00:00:00Z"
+    # A real payload change still writes.
+    assert scorecard.write_scorecard_if_changed(
+        {"season": "2026-27", "live": {"scored_gws": 2},
+         "generated_at": "2026-09-04T00:00:00Z"}, path=out)

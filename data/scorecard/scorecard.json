@@ -298,7 +298,7 @@
       "source": "Dev Garg TrialGate subgroup split of data/exports/trialgate/trialgate_export.csv"
     }
   },
-  "generated_at": "2026-12-31T07:35:41Z",
+  "generated_at": "2027-01-02T04:03:21Z",
   "honesty_rules": [
     "Live predictions are captured before the gameweek deadline and are never overwritten or retro-fitted.",
     "Backtest numbers come from the 2025-26 chronological validation split and are labelled separately from live results.",
@@ -308,11 +308,36 @@
   ],
   "live": {
     "calibration": {
-      "bins": [],
-      "mean_actual": null,
-      "mean_bias": null,
-      "mean_predicted": null,
-      "n": 0
+      "bins": [
+        {
+          "band": "0-0.5",
+          "mean_actual": 0.0958,
+          "mean_predicted": 0.1208,
+          "n": 313
+        },
+        {
+          "band": "0.5-1.5",
+          "mean_actual": 1.2768,
+          "mean_predicted": 0.9917,
+          "n": 112
+        },
+        {
+          "band": "1.5-3",
+          "mean_actual": 2.4371,
+          "mean_predicted": 2.2393,
+          "n": 167
+        },
+        {
+          "band": "3+",
+          "mean_actual": 3.7374,
+          "mean_predicted": 3.6872,
+          "n": 99
+        }
+      ],
+      "mean_actual": 1.3748,
+      "mean_bias": -0.0899,
+      "mean_predicted": 1.2849,
+      "n": 691
     },
     "drift": {
       "alerts": [],
@@ -324,29 +349,46 @@
       }
     },
     "label": "live",
-    "note": "Live rows exist only for gameweeks with an immutable pre-deadline snapshot and a completed ledger result.",
+    "missed_snapshot_gws": [],
+    "note": "Live rows come only from immutable pre-deadline snapshots.",
     "pending_snapshot_gws": [
-      18,
       19
     ],
-    "per_gameweek": [],
+    "per_gameweek": [
+      {
+        "captured_at": "2026-12-28T23:36:49.394767Z",
+        "deadline_time": "2026-12-29T18:00:00Z",
+        "fpl_xp_mae": 1.1787,
+        "fpl_xp_n": 691,
+        "gw": 18,
+        "label": "live",
+        "model_mae": 1.1973,
+        "n": 691,
+        "naive_mae": 1.2562,
+        "naive_n": 691
+      }
+    ],
     "rolling": {
-      "fpl_xp_mae": null,
-      "fpl_xp_n": 0,
-      "model_mae": null,
-      "n": 0,
-      "naive_mae": null,
-      "naive_n": 0
+      "fpl_xp_mae": 1.1787,
+      "fpl_xp_n": 691,
+      "gws": [
+        18
+      ],
+      "model_mae": 1.1973,
+      "n": 691,
+      "naive_mae": 1.2562,
+      "naive_n": 691,
+      "window": 5
     },
     "rolling_window": 5,
-    "scored_gws": 0,
+    "scored_gws": 1,
     "season_to_date": {
-      "fpl_xp_mae": null,
-      "fpl_xp_n": 0,
-      "model_mae": null,
-      "n": 0,
-      "naive_mae": null,
-      "naive_n": 0
+      "fpl_xp_mae": 1.1787,
+      "fpl_xp_n": 691,
+      "model_mae": 1.1973,
+      "n": 691,
+      "naive_mae": 1.2562,
+      "naive_n": 691
     }
   },
   "season": "2026-27",

@@ -3889,6 +3889,56 @@ def render_freshness_badge() -> None:
     )
 
 
+def live_proof_chips(live: dict) -> list:
+    """Proof-strip chips for the scorecard ``live`` block (#28).
+
+    Pure text builder (no Streamlit) so the gating is unit-testable:
+    - counts chip always (scored / pending / drift status);
+    - season live MAE chip once at least one gameweek is scored;
+    - rolling live MAE headline chip ONLY once the rolling window is full
+      (scored_gws >= rolling_window, default 5) -- a partial window is never
+      headlined as the rolling record;
+    - a loud missed-snapshot chip whenever the scorecard flags completed
+      gameweeks that have no immutable pre-deadline snapshot.
+    All numbers come verbatim from the committed scorecard payload.
+    """
+    live = live or {}
+    chips = []
+    window = int(live.get("rolling_window", 5) or 5)
+    scored_gws = int(live.get("scored_gws", 0) or 0)
+    rolling = live.get("rolling") or {}
+    if (scored_gws >= window and rolling.get("model_mae") is not None
+            and rolling.get("naive_mae") is not None):
+        chips.append(
+            f'<span class="fpl-proof-label">Live rolling {window}-GW</span>'
+            f'MAE {rolling["model_mae"]:.3f} vs naive {rolling["naive_mae"]:.3f}'
+        )
+    season = live.get("season_to_date") or {}
+    if season.get("model_mae") is not None:
+        naive_txt = (
+            f' vs naive {season["naive_mae"]:.3f}'
+            if season.get("naive_mae") is not None else ""
+        )
+        chips.append(
+            f'<span class="fpl-proof-label">Live season</span>'
+            f'MAE {season["model_mae"]:.3f}{naive_txt}'
+        )
+    pending = live.get("pending_snapshot_gws") or []
+    drift = (live.get("drift") or {}).get("status")
+    drift_txt = f" · drift {drift}" if drift else ""
+    chips.append(
+        f'<span class="fpl-proof-label">Live</span>'
+        f'{scored_gws} GWs scored · {len(pending)} pending{drift_txt}'
+    )
+    missed = live.get("missed_snapshot_gws") or []
+    if missed:
+        chips.append(
+            f'<span class="fpl-proof-label">Snapshot missed</span>'
+            f'{", ".join(f"GW{g}" for g in missed)} — live record incomplete'
+        )
+    return chips
+
+
 def render_proof_strip() -> None:
     """Hero proof strip (Muse #18/#27): the model's real track record from the
     committed scorecard -- walk-forward vs naive, conformal interval coverage,
@@ -3919,14 +3969,7 @@ def render_proof_strip() -> None:
             f'<span class="fpl-proof-label">Intervals</span>'
             f'{float(cov)*100:.1f}% coverage (target {float(target)*100:.0f}%, walk-forward)'
         )
-    live = card.get("live") or {}
-    pending = live.get("pending_snapshot_gws") or []
-    drift = (live.get("drift") or {}).get("status")
-    drift_txt = f" · drift {drift}" if drift else ""
-    chips.append(
-        f'<span class="fpl-proof-label">Live</span>'
-        f'{live.get("scored_gws", 0)} GWs scored · {len(pending)} pending{drift_txt}'
-    )
+    chips.extend(live_proof_chips(card.get("live") or {}))
     chips_html = "".join(f'<span class="fpl-proof-chip">{c}</span>' for c in chips)
     st.markdown(f'<div class="fpl-proof-strip">{chips_html}</div>', unsafe_allow_html=True)
     render_freshness_badge()

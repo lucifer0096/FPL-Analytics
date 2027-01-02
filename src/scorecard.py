@@ -367,6 +367,22 @@ def build_scorecard(
     calibration = live_calibration(all_pairs)
     drift = live_drift(scored, calibration, rolling_summary)
 
+    # Missed snapshots (#28): a completed gameweek (present in the ledger
+    # actuals) with NO immutable pre-deadline snapshot can never be scored
+    # live -- snapshots are write-once and refuse capture after the deadline,
+    # so the gap is permanent and must be surfaced, not silently skipped.
+    # Gameweeks before the first snapshot are deliberately not backfilled
+    # (the capture system did not exist yet), so they are not "missed".
+    snapshot_gws = sorted({int(s.get("gw", 0)) for s in snapshots})
+    missed = []
+    if snapshot_gws:
+        have = set(snapshot_gws)
+        first = snapshot_gws[0]
+        missed = [
+            int(gw) for gw, acts in sorted((actuals_by_gw or {}).items())
+            if acts and int(gw) >= first and int(gw) not in have
+        ]
+
     return {
         "season": season,
         "generated_at": generated_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -376,6 +392,7 @@ def build_scorecard(
             "label": "live",
             "scored_gws": len(scored),
             "pending_snapshot_gws": pending,
+            "missed_snapshot_gws": missed,
             "per_gameweek": public_rows,
             "season_to_date": season_summary,
             "rolling": rolling_summary,
@@ -398,7 +415,13 @@ def write_scorecard_if_changed(payload: dict, path: str = None) -> bool:
         with open(path, encoding="utf-8") as f:
             old_text = f.read()
         try:
-            if json.loads(old_text) == payload:
+            # Ignore the top-level generated_at stamp: it changes on every
+            # build, so comparing it would rewrite (and, in the collector
+            # workflow, recommit) scorecard.json every run even when no
+            # score actually changed (#28).
+            old_cmp = {k: v for k, v in json.loads(old_text).items() if k != "generated_at"}
+            new_cmp = {k: v for k, v in payload.items() if k != "generated_at"}
+            if old_cmp == new_cmp:
                 return False
         except json.JSONDecodeError:
             pass

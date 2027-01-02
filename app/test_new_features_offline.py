@@ -366,18 +366,26 @@ def test_scorecard_page_renders_offline_with_backtest_and_live_separation():
     headers = " ".join(h.value for h in at.subheader)
     assert "Backtest" in headers
     assert "Live track record" in headers
-    metrics = {m.label: m.value for m in at.metric}
-    assert metrics.get("Model MAE") == "0.960"
-    assert metrics.get("Naive baseline MAE") == "1.052"
-    assert metrics.get("FPL xP MAE") == "1.070"
-    assert metrics.get("Sample size (n rows)") == "29,757"
-    assert metrics.get("Live gameweeks scored") == "0"
+    # Metric labels are not unique across sections ("Model MAE" is both the
+    # backtest tile and the live rolling tile), so collect values per label.
+    by_label = {}
+    for m in at.metric:
+        by_label.setdefault(m.label, []).append(m.value)
+    assert "0.960" in by_label.get("Model MAE", [])
+    assert by_label.get("Naive baseline MAE") == ["1.052"]
+    assert "1.070" in by_label.get("FPL xP MAE", [])
+    assert by_label.get("Sample size (n rows)") == ["29,757"]
+    # The committed scorecard now has GW18 scored (the collector commits the
+    # regenerated scorecard.json, #28), so the live section renders its
+    # scored branch -- per-gameweek results + rolling MAE -- instead of the
+    # pre-scoring empty state. Assert on presence/shape, not exact MAE
+    # values, which change as later gameweeks score.
+    assert int(by_label["Live gameweeks scored"][0]) >= 1
+    assert "Per-gameweek live results" in headers
+    assert "Rolling MAE" in headers
     assert "Honesty rules" in headers
     markdown = " ".join(m.value for m in at.markdown)
     assert "never overwritten or retro-fitted" in markdown
-    # Friendly empty state (Muse #18) replaces the old bare st.info.
-    assert "No live snapshots scored yet" in markdown
-    assert "fpl-empty-state" in markdown
     # Walk-forward section + trend chart (Muse #18) render alongside it.
     assert "Walk-forward evaluation" in headers
     assert "Walk-forward per-gameweek MAE trend" in markdown

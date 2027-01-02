@@ -55,7 +55,7 @@ Everything about the manager's REAL, current team, not a demo:
 
 ### Model Scorecard page (public track record)
 
-`app/pages/5_Scorecard.py` — shows a live, pre-deadline track record (per-gameweek and rolling/season-to-date MAE for the model vs naive baseline vs FPL's own xP) separately from the 2025-26 chronological backtest in `models/metrics.json`. Live rows come only from immutable snapshots captured before each gameweek's deadline and scored against the completed ledger; backtest numbers are labelled separately and never mixed with live results.
+`app/pages/5_Scorecard.py` — shows a live, pre-deadline track record (per-gameweek and rolling/season-to-date MAE for the model vs naive baseline vs FPL's own xP) separately from the 2025-26 chronological backtest in `models/metrics.json`. Live rows come only from immutable snapshots captured before each gameweek's deadline and scored against the completed ledger; backtest numbers are labelled separately and never mixed with live results. The Home proof strip (`live_proof_chips()` in `shared.py`) headlines the rolling 5-gameweek live MAE vs naive only once five gameweeks are scored, with the season live MAE alongside; the scorecard payload also flags `missed_snapshot_gws` (completed gameweeks from the first snapshot onward with no snapshot), shown as an error banner here and a chip in the strip. The weekly collector commits the regenerated `data/scorecard/scorecard.json` (timestamp-only rebuilds are not rewritten).
 
 ### Historical & Model page — demo modes and methodology
 
