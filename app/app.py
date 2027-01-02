@@ -1245,6 +1245,48 @@ def _render_price_changes_tab():
                 )
 
     st.divider()
+    st.subheader("📈 Price predictor (transfer velocity)")
+    st.caption(
+        "Likely price rises/falls predicted from transfer velocity (transfers in minus transfers "
+        "out, FPL's own event counts) vs a |velocity| >= 1 threshold; direction is velocity > 0 "
+        "-> Rise, velocity < 0 -> Fall. Confidence and historical hit rate come from a backtest "
+        "over the committed bootstrap snapshots (realized now_cost moves between consecutive "
+        "snapshots). This is a labelled estimate, not a guarantee: prices also move from FPL's "
+        "own price-change algorithm, so the hit rates are below 100%."
+    )
+    try:
+        import price_velocity
+
+        report = price_velocity.build_report()
+        bt = report["backtest"]
+        if bt["windows"] == 0:
+            st.info("Not enough bootstrap snapshots to backtest yet.")
+        else:
+            rise_rate = bt["rise"]["rate"] if bt["rise"]["rate"] is not None else None
+            fall_rate = bt["fall"]["rate"] if bt["fall"]["rate"] is not None else None
+            st.caption(
+                f"Backtest over {bt['windows']} snapshot window(s): velocity >= +1 -> "
+                f"{'None' if rise_rate is None else f'{rise_rate*100:.0f}%'} actual rise (n={bt['rise']['n']}); "
+                f"velocity <= -1 -> {'None' if fall_rate is None else f'{fall_rate*100:.0f}%'} actual fall (n={bt['fall']['n']})."
+            )
+        preds = report["predictions"]
+        if preds.empty:
+            st.caption("No players with transfer velocity signal right now.")
+        else:
+            st.dataframe(
+                preds.rename(columns={
+                    "player_id": "ID", "name": "Player", "position": "Pos",
+                    "team": "Team", "velocity": "Velocity (in - out)",
+                    "predicted": "Predicted move",
+                }),
+                width="stretch", hide_index=True,
+            )
+        for a in report["assumptions"]:
+            st.caption(a)
+    except Exception as e:
+        st.caption(f"Price predictor unavailable right now ({e}).")
+
+    st.divider()
     st.subheader("🔮 Likely to move next")
     st.caption(
         "Players with real, current transfer MOMENTUM (net transfers this gameweek — a real, "
