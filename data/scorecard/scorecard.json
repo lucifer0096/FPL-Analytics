@@ -298,7 +298,7 @@
       "source": "Dev Garg TrialGate subgroup split of data/exports/trialgate/trialgate_export.csv"
     }
   },
-  "generated_at": "2027-01-02T04:03:21Z",
+  "generated_at": "2027-01-02T05:54:54Z",
   "honesty_rules": [
     "Live predictions are captured before the gameweek deadline and are never overwritten or retro-fitted.",
     "Backtest numbers come from the 2025-26 chronological validation split and are labelled separately from live results.",
@@ -352,7 +352,8 @@
     "missed_snapshot_gws": [],
     "note": "Live rows come only from immutable pre-deadline snapshots.",
     "pending_snapshot_gws": [
-      19
+      19,
+      20
     ],
     "per_gameweek": [
       {
