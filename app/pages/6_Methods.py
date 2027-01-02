@@ -66,6 +66,36 @@ if conformal:
 else:
     st.info("No conformal block found in scorecard.")
 
+st.subheader("P(starts) availability model (display only, #29)")
+_p_starts_block = None
+try:
+    import json as _json
+
+    _p_path = os.path.join(PROJECT_DIR, "data", "scorecard", "p_starts_2026-27.json")
+    if os.path.exists(_p_path):
+        with open(_p_path, encoding="utf-8") as _f:
+            _p_starts_block = _json.load(_f)
+except Exception:
+    _p_starts_block = None
+if _p_starts_block:
+    st.caption(
+        f"Walk-forward calibrated ({_p_starts_block.get('window')}, n={_p_starts_block.get('n_rows'):,}). "
+        "Display only -- never feeds xP. Badges: nailed-on >=0.75, likely >=0.50, "
+        "rotation risk >=0.25, unlikely <0.25."
+    )
+    st.write({
+        "base_rate_start": _p_starts_block.get("base_rate_start"),
+        "brier_start_raw": _p_starts_block.get("brier_start_raw"),
+        "brier_start_bucket_calibrated_same_window": _p_starts_block.get(
+            "brier_start_bucket_calibrated_same_window"),
+    })
+    _rel = _p_starts_block.get("reliability_start") or []
+    if _rel:
+        st.markdown("**Reliability by raw-score bucket (observed start rate)**")
+        st.dataframe(pd.DataFrame(_rel), width="stretch", hide_index=True)
+else:
+    st.info("No P(starts) calibration artifact found (data/scorecard/p_starts_2026-27.json).")
+
 st.subheader("Live calibration & drift")
 live = card.get("live") or {}
 drift = live.get("drift") or {}

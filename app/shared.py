@@ -3842,6 +3842,70 @@ def xp_interval_text(prediction):
     return f" (80% interval {lo:.2f}-{hi:.2f})"
 
 
+def _p_starts_module():
+    """src/model/p_starts.py, imported lazily (display-only P(starts) model)."""
+    import importlib.util
+
+    path = os.path.join(PROJECT_DIR, "src", "model", "p_starts.py")
+    spec = importlib.util.spec_from_file_location("_p_starts", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def load_p_starts_block():
+    """Walk-forward-calibrated P(starts) artifact (Muse #29), or None."""
+    path = os.path.join(PROJECT_DIR, "data", "scorecard", "p_starts_2026-27.json")
+    if not os.path.exists(path):
+        return None
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def _latest_lag_features():
+    try:
+        return _p_starts_module().latest_lag_features()
+    except Exception:
+        return {}
+
+
+def p_start_display(player_id, chance_pct=None, has_news=False, status_ok=True):
+    """(p_start, p_play, badge) for one player -- DISPLAY ONLY (#29).
+
+    Raw score from lagged minutes features (gw_history), live-adjusted
+    for FPL chance/news/status, then bucket-calibrated on walk-forward
+    reliability. Returns (None, None, "") when inputs are unavailable.
+    Never feeds xP (the two-stage points model was a no-ship, E5).
+    """
+    block = load_p_starts_block()
+    feats = _latest_lag_features().get(int(player_id)) if player_id is not None else None
+    if not block or not feats:
+        return None, None, ""
+    mod = _p_starts_module()
+    raw_start = mod.apply_live_adjustment(
+        mod.raw_p_start(feats["minutes_avg_last_3"], feats["started_last"],
+                        feats.get("turnaround_days")),
+        chance_pct=chance_pct, has_news=has_news, status_ok=status_ok)
+    raw_play = mod.apply_live_adjustment(
+        mod.raw_p_play(feats["minutes_avg_last_3"], feats["started_last"],
+                       feats.get("turnaround_days")),
+        chance_pct=chance_pct, has_news=has_news, status_ok=status_ok)
+
+    def _cal(raw, buckets):
+        usable = [{**b, "observed_rate": b["observed_rate"]}
+                  for b in (buckets or []) if b.get("observed_rate") is not None]
+        return mod.bucket_map(raw, usable) if usable else raw
+
+    p_start = _cal(raw_start, block.get("reliability_start"))
+    p_play = _cal(raw_play, block.get("reliability_play"))
+    return round(float(p_start), 3), round(float(p_play), 3), mod.badge_for(float(p_start))
+
+
 @st.cache_data(ttl=3600, show_spinner=False)
 def load_scorecard():
     path = os.path.join(PROJECT_DIR, "data", "scorecard", "scorecard.json")

@@ -31,6 +31,7 @@ from shared import (
     optimize_transfers, optimize_squad, POSITION_REQUIREMENTS,
     model_predictions_for_gw, recommend_team_lineup, xp_interval_text,
     fetch_team_lookup, build_team_lookup_squad, TeamLookupError,
+    p_start_display,
 )
 
 st.set_page_config(
@@ -310,9 +311,23 @@ def _render_my_squad_tab():
                 gain_txt = f" Recommended XI is **+{gain_vs_recorded:.2f} xP** vs your recorded XI (model projection, not a guarantee)."
             elif gain_vs_recorded is not None:
                 gain_txt = " Recommended XI matches your recorded XI on model xP."
+            _cap_p = ""
+            try:
+                _cel = {p["id"]: p for p in _load_bootstrap().get("elements", [])}
+                _cp = _cel.get(int(rec_captain["player_id"]), {})
+                _ps, _pp, _bd = p_start_display(
+                    int(rec_captain["player_id"]),
+                    chance_pct=_cp.get("chance_of_playing_next_round"),
+                    has_news=bool((_cp.get("news") or "").strip()),
+                    status_ok=(_cp.get("status") == "a"),
+                )
+                if _ps is not None:
+                    _cap_p = f" P(start) {_ps:.2f} ({_bd})"
+            except Exception:
+                _cap_p = ""
             st.info(
                 f"**This GW decision (model):** Captain **{rec_captain['name']}** "
-                f"({rec_captain['model_xp']:.2f} xP{(' ' + cap_int) if cap_int else ''}).{vice_txt}{gain_txt} "
+                f"({rec_captain['model_xp']:.2f} xP{(' ' + cap_int) if cap_int else ''}).{vice_txt}{gain_txt}{_cap_p} "
                 f"Uncertainty: 80% conformal interval (walk-forward calibrated). "
                 f"Drivers to check: minutes/rotation risk, injuries (flags above), fixture difficulty. "
                 f"Would change the call: a late injury/rotation update, or a minutes-risk flag on the captain."
@@ -342,15 +357,23 @@ def _render_my_squad_tab():
                 chance = p.get("chance_of_playing_next_round")
                 news = (p.get("news") or "").strip()
                 if (chance is not None and chance < 100) or news:
+                    _p_start, _p_play, _badge = p_start_display(
+                        int(r["player_id"]),
+                        chance_pct=chance,
+                        has_news=bool(news),
+                        status_ok=(p.get("status") == "a"),
+                    )
                     flag_rows.append({
                         "Player": r["name"],
                         "Pos": r["position"],
                         "Start?": "XI" if r.get("in_starting_xi") else "Bench",
                         "Chance next GW %": chance,
+                        "P(start)": (f"{_p_start:.2f}" if _p_start is not None else "—"),
+                        "Badge": _badge or "—",
                         "News": news or "—",
                     })
             if flag_rows:
-                st.caption("Availability / rotation flags (FPL feed) — check before deadline:")
+                st.caption("Availability / rotation flags (FPL feed + P(start) display model, walk-forward calibrated; badges: nailed-on ≥0.75, likely ≥0.50, rotation risk ≥0.25, unlikely <0.25) — check before deadline:")
                 st.dataframe(pd.DataFrame(flag_rows), width="stretch", hide_index=True)
         except Exception:
             pass
