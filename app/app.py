@@ -1030,6 +1030,56 @@ def _render_chip_advisor_tab():
         except Exception as e:
             st.caption(f"Couldn't run the optimizer against the live ep_next pool right now ({e}).")
 
+        # Chip planner: expected points gain per upcoming GW (#30).
+        # Compares, for each upcoming GW, the best FPL-rules squad's total
+        # projected points for that GW against your current squad's projected
+        # total for that GW (best over the projected pools; later GWs are
+        # model projections, labelled as such).
+        st.subheader("📈 Chip planner — expected gain by upcoming GW")
+        try:
+            import chip_planner
+
+            plan = chip_planner.build_chip_plan(squad_df, max_gws=3)
+            if plan.get("note"):
+                st.caption(plan["note"])
+            if plan["rows"]:
+                rows_df = pd.DataFrame([
+                    {
+                        "GW": r["gw"],
+                        "Kickoff": r["kickoff"] or "—",
+                        "Source": r["source"],
+                        "Players": r["n_players"],
+                        "Best squad total": "—" if r["best_total"] is None else f"{r['best_total']:.1f}",
+                        "Your squad total": f"{r['current_total']:.1f}",
+                        "Expected gain": "—" if r["expected_gain"] is None else f"{r['expected_gain']:+.1f}",
+                    }
+                    for r in plan["rows"]
+                ])
+                st.caption(
+                    "Expected gain = best FPL-rules squad total for that GW minus your squad's "
+                    "projected total for that GW. The first upcoming GW uses FPL's real `ep_next`; "
+                    "later GWs are model projections (labelled 'model')."
+                )
+                st.dataframe(rows_df, width="stretch", hide_index=True)
+                if plan["recommendation"] is not None:
+                    r = plan["recommendation"]
+                    first_gw = plan["gws"][0]
+                    if r["gw"] == first_gw:
+                        st.markdown(
+                            f"**Best window: GW{r['gw']}** (expected gain {r['expected_gain']:+.1f} pts; "
+                            f"use the chip now — it takes effect for GW{r['gw']})."
+                        )
+                    else:
+                        st.markdown(
+                            f"**Best window: GW{r['gw']}** (expected gain {r['expected_gain']:+.1f} pts; "
+                            f"not actionable yet — the chip must be used at the transfer window before "
+                            f"GW{r['gw']}, since a chip used now only affects GW{first_gw})."
+                        )
+                for a in plan["assumptions"]:
+                    st.caption(a)
+        except Exception as e:
+            st.caption(f"Chip planner unavailable right now ({e}).")
+
 
 with tab_chips:
     _render_chip_advisor_tab()
